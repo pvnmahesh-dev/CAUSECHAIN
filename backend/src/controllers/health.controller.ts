@@ -17,3 +17,4 @@ export const getHealth = (_req: Request, res: Response<HealthCheckResponse>): vo
     environment: process.env.NODE_ENV || 'development',
   });
 };
+

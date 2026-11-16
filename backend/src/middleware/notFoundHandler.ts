@@ -6,3 +6,4 @@ export const notFoundHandler = (req: Request, res: Response, _next: NextFunction
     message: `Cannot ${req.method} ${req.originalUrl}`,
   });
 };
+

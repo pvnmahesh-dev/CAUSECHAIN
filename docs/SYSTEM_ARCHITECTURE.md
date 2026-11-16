@@ -101,3 +101,4 @@ flowchart TD
    - `loading`: Request in flight, visual indicator displayed.
    - `connected`: Successful response received and parsed.
    - `unavailable`: Network timeout, CORS block, or non-200 HTTP status; user informed with actionable retry control.
+

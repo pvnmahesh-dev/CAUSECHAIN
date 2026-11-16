@@ -29,3 +29,4 @@ export async function checkBackendHealth(): Promise<HealthResponse> {
   const data: HealthResponse = await response.json();
   return data;
 }
+
