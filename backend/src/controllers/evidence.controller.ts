@@ -1,31 +1,98 @@
 import { Request, Response, NextFunction } from 'express';
 import { Readable } from 'stream';
-import { evidenceIngestionService } from '../services/evidenceIngestion.service';
-import { evidenceDeletionService } from '../services/evidenceDeletion.service';
-import { evidenceDocumentRepository } from '../repositories/mongo/evidenceDocument.repository';
-import { decisionRepository } from '../repositories/decision.repository';
+import { PrismaClient } from '@prisma/client';
+import {
+  EvidenceIngestionService,
+  evidenceIngestionService,
+} from '../services/evidenceIngestion.service';
+import {
+  EvidenceDeletionService,
+  evidenceDeletionService,
+} from '../services/evidenceDeletion.service';
+import {
+  EvidenceDocumentRepository,
+  evidenceDocumentRepository,
+} from '../repositories/mongo/evidenceDocument.repository';
+import {
+  DecisionRepository,
+  decisionRepository,
+} from '../repositories/decision.repository';
+import {
+  IFileStorageService,
+} from '../services/storage/fileStorage.interface';
 import { localFileStorageService } from '../services/storage/localFileStorage.service';
 import { EvidenceType } from '../models/evidenceDocument.model';
 import prisma from '../config/database';
+import { AuthenticationRequiredError } from '../errors/auth.errors';
+import { ProjectAccessDeniedError } from '../errors/rbac.errors';
+import {
+  MissingParameterError,
+  MalformedUuidError,
+  MalformedObjectIdError,
+  DecisionNotFoundError,
+  EvidenceNotFoundError,
+} from '../errors/validation.errors';
+import { isValidUuid, isValidObjectId } from '../middleware/validateParams';
+import '../types/entities';
 
 export class EvidenceController {
+  constructor(
+    private readonly ingestionService: EvidenceIngestionService = evidenceIngestionService,
+    private readonly deletionService: EvidenceDeletionService = evidenceDeletionService,
+    private readonly evidenceDocRepo: EvidenceDocumentRepository = evidenceDocumentRepository,
+    private readonly decisionRepo: DecisionRepository = decisionRepository,
+    private readonly storageService: IFileStorageService = localFileStorageService,
+    private readonly db: PrismaClient = prisma
+  ) {}
+
   /**
    * POST /api/evidence/upload
    * Handles multipart evidence artifact upload, staging, SHA-256 calculation,
    * PostgreSQL reference commit, and promotion.
+   *
+   * Security Hardening (Stage 3.1):
+   * - Strict authentication required (no hardcoded fallback).
+   * - Derives user identity strictly from req.user.id.
+   * - Uses authoritative req.project.id when available, rejecting body spoofing.
+   * - Strict format validation on optional decisionId and projectId.
    */
   async upload(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      if (!req.file) {
-        res.status(400).json({
-          success: false,
-          error: { code: 'FILE_MISSING', message: 'No file provided in multipart upload.' },
-        });
-        return;
+      // 1. Strict Authentication Enforcement (STEP 2)
+      if (!req.user) {
+        throw new AuthenticationRequiredError();
       }
 
+      // 2. Validate Multipart File Presence
+      if (!req.file) {
+        throw new MissingParameterError('file', 'No file provided in multipart upload.');
+      }
+
+      // 3. Authoritative Project Context Resolution
+      let projectId: string;
+      if (req.project?.id) {
+        projectId = req.project.id;
+        // If client also supplied a body projectId, verify it does not contradict authoritative context
+        if (req.body?.projectId && typeof req.body.projectId === 'string') {
+          const bodyProjectId = req.body.projectId.trim();
+          if (bodyProjectId !== projectId) {
+            throw new ProjectAccessDeniedError(
+              'Access denied: request targets a different project context.'
+            );
+          }
+        }
+      } else if (req.body?.projectId && typeof req.body.projectId === 'string') {
+        const rawProjectId = req.body.projectId.trim();
+        if (!isValidUuid(rawProjectId)) {
+          throw new MalformedUuidError('projectId');
+        }
+        projectId = rawProjectId;
+      } else {
+        throw new MissingParameterError('projectId', 'Field "projectId" is required.');
+      }
+
+      // 4. Validate Metadata Fields
       const {
-        projectId,
         decisionId,
         title,
         type,
@@ -34,40 +101,41 @@ export class EvidenceController {
         relevanceScore,
       } = req.body;
 
-      if (!projectId) {
-        res.status(400).json({
-          success: false,
-          error: { code: 'PROJECT_ID_REQUIRED', message: 'Field "projectId" is required.' },
-        });
-        return;
+      if (!title || typeof title !== 'string' || !title.trim()) {
+        throw new MissingParameterError('title', 'Field "title" is required.');
       }
 
-      if (!title || !summary) {
-        res.status(400).json({
-          success: false,
-          error: { code: 'METADATA_REQUIRED', message: 'Fields "title" and "summary" are required.' },
-        });
-        return;
+      if (!summary || typeof summary !== 'string' || !summary.trim()) {
+        throw new MissingParameterError('summary', 'Field "summary" is required.');
       }
 
-      // Authorization-ready user context (ready for Phase 3.3 JWT auth middleware)
-      const user = (req as any).user || {
-        userId: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-        name: 'Elena Rostova',
-        email: 'elena.rostova@causechain.internal',
+      // Validate optional decisionId if provided
+      let validatedDecisionId: string | undefined;
+      if (decisionId !== undefined && decisionId !== null && decisionId !== '') {
+        if (typeof decisionId !== 'string' || !isValidUuid(decisionId.trim())) {
+          throw new MalformedUuidError('decisionId');
+        }
+        validatedDecisionId = decisionId.trim();
+      }
+
+      // 5. Authoritative Identity Mapping (Zero Fallback)
+      const user = {
+        userId: req.user.id,
+        name: req.user.name,
+        email: req.user.email,
       };
 
       const fileStream = Readable.from(req.file.buffer);
 
-      const result = await evidenceIngestionService.ingestEvidence({
+      const result = await this.ingestionService.ingestEvidence({
         stream: fileStream,
         originalFilename: req.file.originalname,
         mimeType: req.file.mimetype,
         projectId,
-        decisionId: decisionId || undefined,
-        title,
+        decisionId: validatedDecisionId,
+        title: title.trim(),
         type: (type as EvidenceType) || 'benchmark',
-        summary,
+        summary: summary.trim(),
         user,
         referenceType,
         relevanceScore: relevanceScore ? parseInt(relevanceScore, 10) : undefined,
@@ -85,18 +153,39 @@ export class EvidenceController {
   /**
    * GET /api/evidence/:id
    * Retrieves sanitized evidence metadata without disclosing absolute filesystem paths.
+   *
+   * Security Hardening (Stage 3.1):
+   * - Strict authentication required.
+   * - Strict ObjectId format validation.
+   * - Project boundary verification against req.project context.
    */
   async getById(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const doc = await evidenceDocumentRepository.findById(id);
+      if (!req.user) {
+        throw new AuthenticationRequiredError();
+      }
+
+      const paramValue = req.params.evidenceId || req.params.id;
+      const paramName = req.params.evidenceId ? 'evidenceId' : 'id';
+      const rawId = Array.isArray(paramValue) ? paramValue[0] : paramValue;
+      if (!rawId || typeof rawId !== 'string') {
+        throw new MissingParameterError(paramName);
+      }
+      if (!isValidObjectId(rawId)) {
+        throw new MalformedObjectIdError(paramName);
+      }
+      const id = rawId;
+
+      const doc =
+        req.resolvedEvidence || (await this.evidenceDocRepo.findById(id));
 
       if (!doc) {
-        res.status(404).json({
-          success: false,
-          error: { code: 'EVIDENCE_NOT_FOUND', message: `Evidence document '${id}' not found.` },
-        });
-        return;
+        throw new EvidenceNotFoundError();
+      }
+
+      // Cross-project access prevention & anti-enumeration
+      if (req.project && doc.project_id !== req.project.id) {
+        throw new EvidenceNotFoundError();
       }
 
       // Strip internal filesystem paths from client response
@@ -132,10 +221,37 @@ export class EvidenceController {
   /**
    * GET /api/projects/:projectId/evidence
    * Queries project evidence artifacts with pagination, filtering, and text search.
+   *
+   * Security Hardening (Stage 3.1):
+   * - Strict authentication required.
+   * - Strict UUID format validation on projectId and optional decisionId.
+   * - Alignment check against req.project context.
    */
   async listByProject(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const projectId = Array.isArray(req.params.projectId) ? req.params.projectId[0] : req.params.projectId;
+      if (!req.user) {
+        throw new AuthenticationRequiredError();
+      }
+
+      const rawProjectId = Array.isArray(req.params.projectId)
+        ? req.params.projectId[0]
+        : req.params.projectId;
+
+      if (!rawProjectId || typeof rawProjectId !== 'string') {
+        throw new MissingParameterError('projectId');
+      }
+      if (!isValidUuid(rawProjectId)) {
+        throw new MalformedUuidError('projectId');
+      }
+      const projectId = rawProjectId;
+
+      // Project context alignment
+      if (req.project && projectId !== req.project.id) {
+        throw new ProjectAccessDeniedError(
+          'Access denied: you do not have access to the specified project.'
+        );
+      }
+
       const {
         decisionId,
         type,
@@ -145,11 +261,18 @@ export class EvidenceController {
         limit = '20',
       } = req.query;
 
+      // Validate decisionId filter if provided
+      if (decisionId !== undefined && decisionId !== null && decisionId !== '') {
+        if (typeof decisionId !== 'string' || !isValidUuid(decisionId)) {
+          throw new MalformedUuidError('decisionId');
+        }
+      }
+
       const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
       const limitNum = Math.min(100, Math.max(1, parseInt(limit as string, 10) || 20));
       const skip = (pageNum - 1) * limitNum;
 
-      const result = await evidenceDocumentRepository.findMany({
+      const result = await this.evidenceDocRepo.findMany({
         projectId,
         decisionId: typeof decisionId === 'string' ? decisionId : undefined,
         type: type as EvidenceType | undefined,
@@ -194,34 +317,84 @@ export class EvidenceController {
   /**
    * POST /api/decisions/:decisionId/evidence
    * Links an existing MongoDB evidence document to a decision in PostgreSQL.
+   *
+   * Security Hardening (Stage 3.1 & STEP 3):
+   * - Strict authentication required.
+   * - Strict UUID validation on decisionId and ObjectId on mongoEvidenceId.
+   * - Authoritative decision lookup in PostgreSQL.
+   * - Authoritative evidence lookup in MongoDB.
+   * - Enforces that decision and evidence belong to the exact same project.
+   * - Enforces alignment with verified req.project context.
+   * - Rejects cross-project linking before any write occurs.
    */
   async linkToDecision(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const decisionId = Array.isArray(req.params.decisionId) ? req.params.decisionId[0] : req.params.decisionId;
-      const { mongoEvidenceId, referenceType, relevanceScore } = req.body;
-
-      if (!mongoEvidenceId) {
-        res.status(400).json({
-          success: false,
-          error: { code: 'EVIDENCE_ID_REQUIRED', message: 'Field "mongoEvidenceId" is required.' },
-        });
-        return;
+      // 1. Strict Authentication Enforcement
+      if (!req.user) {
+        throw new AuthenticationRequiredError();
       }
 
-      const doc = await evidenceDocumentRepository.findById(String(mongoEvidenceId));
+      // 2. Validate decisionId parameter
+      const rawDecisionId = Array.isArray(req.params.decisionId)
+        ? req.params.decisionId[0]
+        : req.params.decisionId;
+
+      if (!rawDecisionId || typeof rawDecisionId !== 'string') {
+        throw new MissingParameterError('decisionId', 'Route parameter "decisionId" is required.');
+      }
+      if (!isValidUuid(rawDecisionId)) {
+        throw new MalformedUuidError('decisionId');
+      }
+      const decisionId = rawDecisionId;
+
+      // 3. Validate mongoEvidenceId / evidenceId body parameter
+      const rawEvidenceId = req.body?.mongoEvidenceId || req.body?.evidenceId;
+      const paramName =
+        req.body?.mongoEvidenceId !== undefined ? 'mongoEvidenceId' : 'evidenceId';
+      if (!rawEvidenceId || typeof rawEvidenceId !== 'string') {
+        throw new MissingParameterError(paramName, `Field "${paramName}" is required.`);
+      }
+      const mongoEvidenceId = rawEvidenceId.trim();
+      if (!isValidObjectId(mongoEvidenceId)) {
+        throw new MalformedObjectIdError(paramName);
+      }
+
+      const { referenceType, relevanceScore } = req.body;
+
+      // 4. Authoritative PostgreSQL Decision Lookup
+      const decision =
+        req.resolvedDecision || (await this.decisionRepo.findById(decisionId, false));
+      if (!decision) {
+        throw new DecisionNotFoundError();
+      }
+
+      // 5. Project Context Verification for Decision
+      if (req.project && decision.projectId !== req.project.id) {
+        throw new ProjectAccessDeniedError(
+          'Access denied: decision does not belong to the authorized project.'
+        );
+      }
+
+      // 6. Authoritative MongoDB Evidence Lookup
+      const doc =
+        req.resolvedEvidence || (await this.evidenceDocRepo.findById(mongoEvidenceId));
       if (!doc) {
-        res.status(404).json({
-          success: false,
-          error: { code: 'EVIDENCE_NOT_FOUND', message: `Evidence '${mongoEvidenceId}' not found.` },
-        });
-        return;
+        throw new EvidenceNotFoundError();
       }
 
-      // Commit relational reference in PostgreSQL
-      const ref = await prisma.$transaction(async (tx) => {
+      // 7. Prevent Cross-Project Evidence Linking (STEP 3)
+      // Both entities MUST belong to the exact same project
+      if (doc.project_id !== decision.projectId) {
+        throw new ProjectAccessDeniedError(
+          'Access denied: evidence artifact and decision belong to different projects.'
+        );
+      }
+
+      // 8. Commit relational reference in PostgreSQL
+      const ref = await this.db.$transaction(async (tx) => {
         const existing = await tx.decisionEvidenceRef.findUnique({
           where: {
-            decisionId_mongoEvidenceId: { decisionId, mongoEvidenceId: String(mongoEvidenceId) },
+            decisionId_mongoEvidenceId: { decisionId, mongoEvidenceId },
           },
         });
         if (existing) return existing;
@@ -229,7 +402,7 @@ export class EvidenceController {
         return tx.decisionEvidenceRef.create({
           data: {
             decisionId,
-            mongoEvidenceId: String(mongoEvidenceId),
+            mongoEvidenceId,
             checksumSha256: doc.checksum_sha256,
             referenceType: referenceType || 'corroborating_proof',
             relevanceScore: relevanceScore ?? 95,
@@ -237,29 +410,29 @@ export class EvidenceController {
         });
       });
 
-      // If document was quarantined, restore active file and status
+      // 9. If document was quarantined, restore active file and status
       if (doc.ingestion_status === 'quarantined') {
-        const quarantinedPath = await localFileStorageService.findQuarantinedFile(doc.checksum_sha256);
+        const quarantinedPath = await this.storageService.findQuarantinedFile(doc.checksum_sha256);
         if (quarantinedPath) {
-          await localFileStorageService.restoreQuarantinedFile(
+          await this.storageService.restoreQuarantinedFile(
             quarantinedPath,
             doc.project_id,
             doc.checksum_sha256,
             'pdf'
           );
         }
-        await evidenceDocumentRepository.restoreFromQuarantine(String(mongoEvidenceId));
+        await this.evidenceDocRepo.restoreFromQuarantine(mongoEvidenceId);
       }
 
-      // Update MongoDB linked decisions array
-      await evidenceDocumentRepository.linkDecision(String(mongoEvidenceId), decisionId);
+      // 10. Update MongoDB linked decisions array
+      await this.evidenceDocRepo.linkDecision(mongoEvidenceId, decisionId);
 
       res.status(201).json({
         success: true,
         data: {
           refId: ref.id,
           decisionId,
-          mongoEvidenceId: String(mongoEvidenceId),
+          mongoEvidenceId,
           checksumSha256: doc.checksum_sha256,
         },
       });
@@ -271,21 +444,42 @@ export class EvidenceController {
   /**
    * GET /api/evidence/:id/download
    * Streams binary file from local storage with sanitized headers.
+   *
+   * Security Hardening (Stage 3.1):
+   * - Strict authentication required.
+   * - Strict ObjectId format validation.
+   * - Project boundary check against req.project context.
    */
   async download(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const doc = await evidenceDocumentRepository.findById(id);
-
-      if (!doc) {
-        res.status(404).json({
-          success: false,
-          error: { code: 'EVIDENCE_NOT_FOUND', message: `Evidence '${id}' not found.` },
-        });
-        return;
+      if (!req.user) {
+        throw new AuthenticationRequiredError();
       }
 
-      const fileStream = await localFileStorageService.getFileStream(doc.storage_path);
+      const paramValue = req.params.evidenceId || req.params.id;
+      const paramName = req.params.evidenceId ? 'evidenceId' : 'id';
+      const rawId = Array.isArray(paramValue) ? paramValue[0] : paramValue;
+      if (!rawId || typeof rawId !== 'string') {
+        throw new MissingParameterError(paramName);
+      }
+      if (!isValidObjectId(rawId)) {
+        throw new MalformedObjectIdError(paramName);
+      }
+      const id = rawId;
+
+      const doc =
+        req.resolvedEvidence || (await this.evidenceDocRepo.findById(id));
+
+      if (!doc) {
+        throw new EvidenceNotFoundError();
+      }
+
+      // Cross-project access prevention & anti-enumeration
+      if (req.project && doc.project_id !== req.project.id) {
+        throw new EvidenceNotFoundError();
+      }
+
+      const fileStream = await this.storageService.getFileStream(doc.storage_path);
 
       res.setHeader('Content-Type', doc.mime_type);
       res.setHeader(
@@ -297,11 +491,7 @@ export class EvidenceController {
       fileStream.pipe(res);
     } catch (err: any) {
       if (err.message?.includes('File not found')) {
-        res.status(404).json({
-          success: false,
-          error: { code: 'FILE_NOT_FOUND_ON_DISK', message: 'Binary artifact not found on disk.' },
-        });
-        return;
+        throw new EvidenceNotFoundError('Binary artifact not found on disk.');
       }
       next(err);
     }
@@ -310,23 +500,76 @@ export class EvidenceController {
   /**
    * DELETE /api/decisions/:decisionId/evidence/:mongoEvidenceId
    * Requests unlinking/deletion of an evidence reference adhering to the Two-Phase Safe Deletion Protocol.
+   *
+   * Security Hardening (Stage 3.1):
+   * - Strict authentication required.
+   * - Strict format validation on decisionId (UUID) and mongoEvidenceId (ObjectId).
+   * - Validates decision and evidence existence and project boundary alignment.
    */
   async deleteReference(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const decisionId = Array.isArray(req.params.decisionId) ? req.params.decisionId[0] : req.params.decisionId;
-      const mongoEvidenceId = Array.isArray(req.params.mongoEvidenceId) ? req.params.mongoEvidenceId[0] : req.params.mongoEvidenceId;
+      if (!req.user) {
+        throw new AuthenticationRequiredError();
+      }
 
-      const result = await evidenceDeletionService.requestEvidenceDeletion(
+      const rawDecisionId = Array.isArray(req.params.decisionId)
+        ? req.params.decisionId[0]
+        : req.params.decisionId;
+      const paramEvidenceValue = req.params.mongoEvidenceId || req.params.evidenceId;
+      const paramEvidenceName = req.params.mongoEvidenceId ? 'mongoEvidenceId' : 'evidenceId';
+      const rawEvidenceId = Array.isArray(paramEvidenceValue)
+        ? paramEvidenceValue[0]
+        : paramEvidenceValue;
+
+      if (!rawDecisionId || typeof rawDecisionId !== 'string') {
+        throw new MissingParameterError('decisionId');
+      }
+      if (!isValidUuid(rawDecisionId)) {
+        throw new MalformedUuidError('decisionId');
+      }
+      const decisionId = rawDecisionId;
+
+      if (!rawEvidenceId || typeof rawEvidenceId !== 'string') {
+        throw new MissingParameterError(paramEvidenceName);
+      }
+      if (!isValidObjectId(rawEvidenceId)) {
+        throw new MalformedObjectIdError(paramEvidenceName);
+      }
+      const mongoEvidenceId = rawEvidenceId;
+
+      // Authoritative Decision Lookup
+      const decision =
+        req.resolvedDecision || (await this.decisionRepo.findById(decisionId, false));
+      if (!decision) {
+        throw new DecisionNotFoundError();
+      }
+
+      if (req.project && decision.projectId !== req.project.id) {
+        throw new ProjectAccessDeniedError(
+          'Access denied: decision does not belong to the authorized project.'
+        );
+      }
+
+      // Authoritative Evidence Lookup
+      const doc =
+        req.resolvedEvidence || (await this.evidenceDocRepo.findById(mongoEvidenceId));
+      if (!doc) {
+        throw new EvidenceNotFoundError();
+      }
+
+      if (doc.project_id !== decision.projectId) {
+        throw new ProjectAccessDeniedError(
+          'Access denied: evidence does not belong to the specified project.'
+        );
+      }
+
+      const result = await this.deletionService.requestEvidenceDeletion(
         decisionId,
         mongoEvidenceId
       );
 
       if (result.status === 'not_found') {
-        res.status(404).json({
-          success: false,
-          error: { code: 'EVIDENCE_NOT_FOUND', message: `Evidence '${mongoEvidenceId}' not found.` },
-        });
-        return;
+        throw new EvidenceNotFoundError();
       }
 
       res.status(200).json({
@@ -341,21 +584,42 @@ export class EvidenceController {
   /**
    * GET /api/evidence/:id/status
    * Checks evidence lifecycle, promotion state, and committed reference counts.
+   *
+   * Security Hardening (Stage 3.1):
+   * - Strict authentication required.
+   * - Strict ObjectId format validation.
+   * - Project boundary check against req.project context.
    */
   async getStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const doc = await evidenceDocumentRepository.findById(id);
-
-      if (!doc) {
-        res.status(404).json({
-          success: false,
-          error: { code: 'EVIDENCE_NOT_FOUND', message: `Evidence '${id}' not found.` },
-        });
-        return;
+      if (!req.user) {
+        throw new AuthenticationRequiredError();
       }
 
-      const committedReferences = await decisionRepository.countReferencesByChecksum(
+      const paramValue = req.params.evidenceId || req.params.id;
+      const paramName = req.params.evidenceId ? 'evidenceId' : 'id';
+      const rawId = Array.isArray(paramValue) ? paramValue[0] : paramValue;
+      if (!rawId || typeof rawId !== 'string') {
+        throw new MissingParameterError(paramName);
+      }
+      if (!isValidObjectId(rawId)) {
+        throw new MalformedObjectIdError(paramName);
+      }
+      const id = rawId;
+
+      const doc =
+        req.resolvedEvidence || (await this.evidenceDocRepo.findById(id));
+
+      if (!doc) {
+        throw new EvidenceNotFoundError();
+      }
+
+      // Cross-project access prevention & anti-enumeration
+      if (req.project && doc.project_id !== req.project.id) {
+        throw new EvidenceNotFoundError();
+      }
+
+      const committedReferences = await this.decisionRepo.countReferencesByChecksum(
         doc.checksum_sha256
       );
 

@@ -41,6 +41,17 @@ async function runAllSuites(): Promise<boolean> {
   let contextResolutionSuccess = false;
   let decisionApiSuccess = false;
   let decisionConcurrencySuccess = false;
+  let evidenceSecuritySuccess = false;
+
+  // Clean slate pre-test isolation
+  try {
+    const prisma = (await import('../config/database')).default;
+    await prisma.$executeRawUnsafe(
+      `DELETE FROM decision_evidence_refs WHERE checksum_sha256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'`
+    );
+  } catch {
+    // Ignore pre-suite cleanup failure
+  }
 
   // Suite 1: PostgreSQL + Prisma Relational Verification
   try {
@@ -140,6 +151,16 @@ async function runAllSuites(): Promise<boolean> {
     console.error('Decision concurrency suite encountered fatal error:', err);
   }
 
+  // Suite 13: Evidence Security & Integration Layer (Phase 3.3.2 Milestone 7 Stage 3)
+  try {
+    const { runEvidenceSecurityVerificationSuite } = await import(
+      './verifyEvidenceSecurity'
+    );
+    evidenceSecuritySuccess = await runEvidenceSecurityVerificationSuite();
+  } catch (err) {
+    console.error('Evidence security suite encountered fatal error:', err);
+  }
+
   console.log('===============================================================');
   console.log('                   FINAL VERIFICATION SUMMARY                  ');
   console.log('===============================================================');
@@ -155,6 +176,7 @@ async function runAllSuites(): Promise<boolean> {
   console.log(`Context Resolution Layer (M7.1):    ${contextResolutionSuccess ? '✅ PASSED' : '❌ FAILED'}`);
   console.log(`Decision REST API Layer (M7.2):     ${decisionApiSuccess ? '✅ PASSED' : '❌ FAILED'}`);
   console.log(`Decision Concurrency Layer (M7.2):  ${decisionConcurrencySuccess ? '✅ PASSED' : '❌ FAILED'}`);
+  console.log(`Evidence Security Layer (M7.3):     ${evidenceSecuritySuccess ? '✅ PASSED' : '❌ FAILED'}`);
   console.log('===============================================================\n');
 
   return (
@@ -169,7 +191,8 @@ async function runAllSuites(): Promise<boolean> {
     lifecycleSuccess &&
     contextResolutionSuccess &&
     decisionApiSuccess &&
-    decisionConcurrencySuccess
+    decisionConcurrencySuccess &&
+    evidenceSecuritySuccess
   );
 }
 

@@ -1,6 +1,20 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { evidenceController } from '../controllers/evidence.controller';
+import { authenticate } from '../middleware/authenticate';
+import {
+  requireProjectAccess,
+  requireCapability,
+} from '../middleware/authorizeProject';
+import {
+  resolveDecisionProject,
+  resolveEvidenceProject,
+} from '../middleware/resolveResourceProject';
+import {
+  validateUuidParam,
+  validateObjectIdParam,
+} from '../middleware/validateParams';
+import { csrfGuard } from '../middleware/csrfGuard';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -9,31 +23,216 @@ const upload = multer({
 
 const router = Router();
 
-// Core Evidence Ingestion & Metadata
-router.post('/evidence/upload', upload.single('file'), (req, res, next) =>
-  evidenceController.upload(req, res, next)
-);
-router.get('/evidence/:id', (req, res, next) =>
-  evidenceController.getById(req, res, next)
-);
-router.get('/evidence/:id/download', (req, res, next) =>
-  evidenceController.download(req, res, next)
-);
-router.get('/evidence/:id/status', (req, res, next) =>
-  evidenceController.getStatus(req, res, next)
+// ============================================================================
+// CANONICAL PROJECT-SCOPED ROUTES: /projects/:projectId/...
+// ============================================================================
+
+/**
+ * POST /api/projects/:projectId/evidence/upload
+ * Secure Multipart Evidence Upload.
+ *
+ * Middleware Ordering (Critical Security Invariant):
+ * 1. authenticate: Rejects unauthenticated callers (401).
+ * 2. validateUuidParam('projectId'): Validates project UUID format (400).
+ * 3. requireProjectAccess(): Resolves project, enforces membership/ownership (403/404).
+ * 4. requireCapability('EVIDENCE_UPLOAD'): Enforces upload capability (403).
+ * 5. csrfGuard: Enforces Origin/Referer on state mutation (403).
+ * 6. upload.single('file'): Multer buffers file ONLY after all authorization passes.
+ * 7. evidenceController.upload: Performs staging, SHA-256 calculation, and DB commit.
+ */
+router.post(
+  '/projects/:projectId/evidence/upload',
+  authenticate,
+  validateUuidParam('projectId'),
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('EVIDENCE_UPLOAD'),
+  csrfGuard,
+  upload.single('file'),
+  (req, res, next) => evidenceController.upload(req, res, next)
 );
 
-// Project Workspace Evidence Vault
-router.get('/projects/:projectId/evidence', (req, res, next) =>
-  evidenceController.listByProject(req, res, next)
+/**
+ * GET /api/projects/:projectId/evidence
+ * Lists evidence artifacts within authorized project workspace.
+ */
+router.get(
+  '/projects/:projectId/evidence',
+  authenticate,
+  validateUuidParam('projectId'),
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('PROJECT_READ'),
+  (req, res, next) => evidenceController.listByProject(req, res, next)
 );
 
-// Decision Evidence Associations
-router.post('/decisions/:decisionId/evidence', (req, res, next) =>
-  evidenceController.linkToDecision(req, res, next)
+/**
+ * GET /api/projects/:projectId/evidence/:evidenceId
+ * Retrieves evidence document metadata with path sanitization.
+ */
+router.get(
+  '/projects/:projectId/evidence/:evidenceId',
+  authenticate,
+  validateUuidParam('projectId'),
+  validateObjectIdParam('evidenceId'),
+  resolveEvidenceProject({ paramName: 'evidenceId', antiEnumeration: true }),
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('PROJECT_READ'),
+  (req, res, next) => evidenceController.getById(req, res, next)
 );
-router.delete('/decisions/:decisionId/evidence/:mongoEvidenceId', (req, res, next) =>
-  evidenceController.deleteReference(req, res, next)
+
+/**
+ * GET /api/projects/:projectId/evidence/:evidenceId/download
+ * Binary artifact stream with sanitized Content-Disposition.
+ */
+router.get(
+  '/projects/:projectId/evidence/:evidenceId/download',
+  authenticate,
+  validateUuidParam('projectId'),
+  validateObjectIdParam('evidenceId'),
+  resolveEvidenceProject({ paramName: 'evidenceId', antiEnumeration: true }),
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('PROJECT_READ'),
+  (req, res, next) => evidenceController.download(req, res, next)
+);
+
+/**
+ * GET /api/projects/:projectId/evidence/:evidenceId/status
+ * Real-time lifecycle, promotion state, and committed reference counts.
+ */
+router.get(
+  '/projects/:projectId/evidence/:evidenceId/status',
+  authenticate,
+  validateUuidParam('projectId'),
+  validateObjectIdParam('evidenceId'),
+  resolveEvidenceProject({ paramName: 'evidenceId', antiEnumeration: true }),
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('PROJECT_READ'),
+  (req, res, next) => evidenceController.getStatus(req, res, next)
+);
+
+/**
+ * POST /api/projects/:projectId/decisions/:decisionId/evidence
+ * Links an existing MongoDB evidence document to a PostgreSQL decision.
+ */
+router.post(
+  '/projects/:projectId/decisions/:decisionId/evidence',
+  authenticate,
+  validateUuidParam('projectId'),
+  validateUuidParam('decisionId'),
+  resolveDecisionProject({ paramName: 'decisionId', antiEnumeration: true }),
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('EVIDENCE_LINK'),
+  csrfGuard,
+  (req, res, next) => evidenceController.linkToDecision(req, res, next)
+);
+
+/**
+ * DELETE /api/projects/:projectId/decisions/:decisionId/evidence/:mongoEvidenceId
+ * Unlinks an evidence reference using Two-Phase Safe Deletion Protocol.
+ */
+router.delete(
+  '/projects/:projectId/decisions/:decisionId/evidence/:mongoEvidenceId',
+  authenticate,
+  validateUuidParam('projectId'),
+  validateUuidParam('decisionId'),
+  validateObjectIdParam('mongoEvidenceId'),
+  resolveDecisionProject({ paramName: 'decisionId', antiEnumeration: true }),
+  resolveEvidenceProject({ paramName: 'mongoEvidenceId', antiEnumeration: true }),
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('EVIDENCE_LINK'),
+  csrfGuard,
+  (req, res, next) => evidenceController.deleteReference(req, res, next)
+);
+
+// ============================================================================
+// SECURE LEGACY COMPATIBILITY ALIASES
+// ============================================================================
+
+/**
+ * POST /api/evidence/upload
+ * Legacy upload alias (requires project context in query or path).
+ */
+router.post(
+  '/evidence/upload',
+  authenticate,
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('EVIDENCE_UPLOAD'),
+  csrfGuard,
+  upload.single('file'),
+  (req, res, next) => evidenceController.upload(req, res, next)
+);
+
+/**
+ * GET /api/evidence/:id
+ * Legacy metadata retrieval alias (derives project context from MongoDB).
+ */
+router.get(
+  '/evidence/:id',
+  authenticate,
+  validateObjectIdParam('id'),
+  resolveEvidenceProject({ paramName: 'id', antiEnumeration: true }),
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('PROJECT_READ'),
+  (req, res, next) => evidenceController.getById(req, res, next)
+);
+
+/**
+ * GET /api/evidence/:id/download
+ * Legacy binary download alias (derives project context from MongoDB).
+ */
+router.get(
+  '/evidence/:id/download',
+  authenticate,
+  validateObjectIdParam('id'),
+  resolveEvidenceProject({ paramName: 'id', antiEnumeration: true }),
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('PROJECT_READ'),
+  (req, res, next) => evidenceController.download(req, res, next)
+);
+
+/**
+ * GET /api/evidence/:id/status
+ * Legacy status inspection alias (derives project context from MongoDB).
+ */
+router.get(
+  '/evidence/:id/status',
+  authenticate,
+  validateObjectIdParam('id'),
+  resolveEvidenceProject({ paramName: 'id', antiEnumeration: true }),
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('PROJECT_READ'),
+  (req, res, next) => evidenceController.getStatus(req, res, next)
+);
+
+/**
+ * POST /api/decisions/:decisionId/evidence
+ * Legacy decision linking alias (derives project context from PostgreSQL).
+ */
+router.post(
+  '/decisions/:decisionId/evidence',
+  authenticate,
+  validateUuidParam('decisionId'),
+  resolveDecisionProject({ paramName: 'decisionId', antiEnumeration: true }),
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('EVIDENCE_LINK'),
+  csrfGuard,
+  (req, res, next) => evidenceController.linkToDecision(req, res, next)
+);
+
+/**
+ * DELETE /api/decisions/:decisionId/evidence/:mongoEvidenceId
+ * Legacy decision unlinking alias (derives project context from PostgreSQL & MongoDB).
+ */
+router.delete(
+  '/decisions/:decisionId/evidence/:mongoEvidenceId',
+  authenticate,
+  validateUuidParam('decisionId'),
+  validateObjectIdParam('mongoEvidenceId'),
+  resolveDecisionProject({ paramName: 'decisionId', antiEnumeration: true }),
+  resolveEvidenceProject({ paramName: 'mongoEvidenceId', antiEnumeration: true }),
+  requireProjectAccess({ antiEnumeration: true }),
+  requireCapability('EVIDENCE_LINK'),
+  csrfGuard,
+  (req, res, next) => evidenceController.deleteReference(req, res, next)
 );
 
 export default router;
