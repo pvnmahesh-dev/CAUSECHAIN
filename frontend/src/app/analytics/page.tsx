@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { DemoDataBanner } from '@/components/common/DemoDataBanner';
 import { MetricCard } from '@/components/dashboard/MetricCard';
@@ -11,6 +11,7 @@ import { CategoryBarChart } from '@/components/analytics/CategoryBarChart';
 import { RiskDistributionChart } from '@/components/analytics/RiskDistributionChart';
 import { Button } from '@/components/common/Button';
 import { getDecisionStats, getEvidenceStats } from '@/data/mockData';
+import { fetchProjects, fetchProjectAnalytics } from '@/services/api';
 import {
   BarChart3,
   Download,
@@ -23,19 +24,72 @@ import {
 export default function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState('6m');
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [liveAnalytics, setLiveAnalytics] = useState<any | null>(null);
 
-  const decStats = getDecisionStats();
-  const evStats = getEvidenceStats();
+  useEffect(() => {
+    let isMounted = true;
+    async function loadAnalytics() {
+      try {
+        const projects = await fetchProjects();
+        if (projects && projects.length > 0) {
+          const analytics = await fetchProjectAnalytics(projects[0].id);
+          if (isMounted && analytics) {
+            setLiveAnalytics(analytics);
+          }
+        }
+      } catch {
+        // Fallback to local demo calculations
+      }
+    }
+    loadAnalytics();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const decStats = liveAnalytics?.summary
+    ? {
+        total: liveAnalytics.summary.totalDecisions,
+        approved: liveAnalytics.summary.approvedDecisions,
+        underReview: liveAnalytics.summary.underReviewDecisions,
+        contested: liveAnalytics.summary.contestedDecisions,
+        draft: liveAnalytics.summary.draftDecisions,
+        totalAssumptions: liveAnalytics.summary.totalAssumptions,
+        realizedOutcomes: liveAnalytics.summary.realizedOutcomes,
+        avgRiskScore: liveAnalytics.summary.avgRiskScore,
+      }
+    : getDecisionStats();
+
+  const evStats = liveAnalytics?.summary
+    ? {
+        coveragePct: liveAnalytics.summary.evidenceCoveragePct,
+        verifiedCount: liveAnalytics.evidenceMetrics?.verificationStatus?.verified || 0,
+        totalArtifacts: liveAnalytics.evidenceMetrics?.totalDocuments || 0,
+        unverifiedCount:
+          (liveAnalytics.evidenceMetrics?.verificationStatus?.pending_analysis || 0) +
+          (liveAnalytics.evidenceMetrics?.verificationStatus?.unverified || 0),
+        contradictedCount: liveAnalytics.evidenceMetrics?.verificationStatus?.contradicted || 0,
+      }
+    : getEvidenceStats();
 
   const handleExport = (format: string) => {
     setExportNotice(`Exported analytical dataset as ${format.toUpperCase()} (sample demonstration data).`);
     setTimeout(() => setExportNotice(null), 4000);
   };
 
+  const isLive = Boolean(liveAnalytics?.summary);
+
   return (
     <AppLayout>
       <div className="space-y-6">
-        <DemoDataBanner message="Cross-project decision telemetry analytics. Aggregated data pipelines and automated reporting activate in Phase 3." />
+        {isLive ? (
+          <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 text-xs shadow-sm font-mono">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span><strong>LIVE TELEMETRY:</strong> Aggregating live decision metrics from PostgreSQL and evidence from MongoDB.</span>
+          </div>
+        ) : (
+          <DemoDataBanner message="Sample Analytical Dataset: Live API offline or unauthenticated. Displaying reference analytical projections." />
+        )}
 
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

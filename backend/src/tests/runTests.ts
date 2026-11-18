@@ -42,6 +42,7 @@ async function runAllSuites(): Promise<boolean> {
   let decisionApiSuccess = false;
   let decisionConcurrencySuccess = false;
   let evidenceSecuritySuccess = false;
+  let advancedFeaturesSuccess = false;
 
   // Clean slate pre-test isolation
   try {
@@ -161,6 +162,16 @@ async function runAllSuites(): Promise<boolean> {
     console.error('Evidence security suite encountered fatal error:', err);
   }
 
+  // Suite 14: Advanced Business API & Features (Phase 3.3.3)
+  try {
+    const { runAdvancedFeaturesVerificationSuite } = await import(
+      './verifyAdvancedFeatures'
+    );
+    advancedFeaturesSuccess = await runAdvancedFeaturesVerificationSuite();
+  } catch (err) {
+    console.error('Advanced features suite encountered fatal error:', err);
+  }
+
   console.log('===============================================================');
   console.log('                   FINAL VERIFICATION SUMMARY                  ');
   console.log('===============================================================');
@@ -177,6 +188,7 @@ async function runAllSuites(): Promise<boolean> {
   console.log(`Decision REST API Layer (M7.2):     ${decisionApiSuccess ? '✅ PASSED' : '❌ FAILED'}`);
   console.log(`Decision Concurrency Layer (M7.2):  ${decisionConcurrencySuccess ? '✅ PASSED' : '❌ FAILED'}`);
   console.log(`Evidence Security Layer (M7.3):     ${evidenceSecuritySuccess ? '✅ PASSED' : '❌ FAILED'}`);
+  console.log(`Advanced Business API Layer (P3.3): ${advancedFeaturesSuccess ? '✅ PASSED' : '❌ FAILED'}`);
   console.log('===============================================================\n');
 
   return (
@@ -192,7 +204,8 @@ async function runAllSuites(): Promise<boolean> {
     contextResolutionSuccess &&
     decisionApiSuccess &&
     decisionConcurrencySuccess &&
-    evidenceSecuritySuccess
+    evidenceSecuritySuccess &&
+    advancedFeaturesSuccess
   );
 }
 

@@ -139,3 +139,74 @@ export class RevisionVersionConflictError extends Error implements AppError {
     this.name = 'RevisionVersionConflictError';
   }
 }
+
+export class RevisionNotFoundError extends Error implements AppError {
+  public readonly statusCode = 404;
+  public readonly code = 'REVISION_NOT_FOUND';
+
+  constructor(message = 'The requested decision revision was not found.') {
+    super(message);
+    this.name = 'RevisionNotFoundError';
+  }
+}
+
+export class SelfRelationshipError extends Error implements AppError {
+  public readonly statusCode = 400;
+  public readonly code = 'SELF_RELATIONSHIP_NOT_ALLOWED';
+
+  constructor(message = 'A decision cannot have a causal relationship with itself.') {
+    super(message);
+    this.name = 'SelfRelationshipError';
+  }
+}
+
+export class CrossProjectRelationshipError extends Error implements AppError {
+  public readonly statusCode = 400;
+  public readonly code = 'CROSS_PROJECT_RELATIONSHIP';
+
+  constructor(message = 'Both decisions in a relationship must belong to the same project.') {
+    super(message);
+    this.name = 'CrossProjectRelationshipError';
+  }
+}
+
+export class RelationshipExistsError extends Error implements AppError {
+  public readonly statusCode = 409;
+  public readonly code = 'RELATIONSHIP_ALREADY_EXISTS';
+
+  constructor(message = 'A relationship with the specified source, target, and type already exists.') {
+    super(message);
+    this.name = 'RelationshipExistsError';
+  }
+}
+
+export class RelationshipNotFoundError extends Error implements AppError {
+  public readonly statusCode = 404;
+  public readonly code = 'RELATIONSHIP_NOT_FOUND';
+
+  constructor(message = 'The requested decision relationship was not found.') {
+    super(message);
+    this.name = 'RelationshipNotFoundError';
+  }
+}
+
+export class CyclicDependencyError extends Error implements AppError {
+  public readonly statusCode = 409;
+  public readonly code = 'CYCLIC_DEPENDENCY_DETECTED';
+
+  constructor(message = 'Cannot create relationship: a cyclic dependency would be introduced.') {
+    super(message);
+    this.name = 'CyclicDependencyError';
+  }
+}
+
+export class ScenarioNotFoundError extends Error implements AppError {
+  public readonly statusCode = 404;
+  public readonly code = 'SCENARIO_NOT_FOUND';
+
+  constructor(message = 'The requested scenario was not found.') {
+    super(message);
+    this.name = 'ScenarioNotFoundError';
+  }
+}
+

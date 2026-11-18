@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ZoomIn,
@@ -10,13 +10,14 @@ import {
   X,
 } from 'lucide-react';
 import { DEMO_GRAPH_DATA } from '@/data/mockData';
-import { GraphNode, NodeType } from '@/types';
+import { GraphNode, GraphEdge, NodeType } from '@/types';
 import { Button } from '@/components/common/Button';
+import { fetchProjects, fetchProjectGraph } from '@/services/api';
 
 export const GraphCanvas: React.FC = () => {
   const router = useRouter();
-  const [nodes] = useState<GraphNode[]>(DEMO_GRAPH_DATA.nodes);
-  const [edges] = useState(DEMO_GRAPH_DATA.edges);
+  const [nodes, setNodes] = useState<GraphNode[]>(DEMO_GRAPH_DATA.nodes);
+  const [edges, setEdges] = useState<GraphEdge[]>(DEMO_GRAPH_DATA.edges);
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(nodes[0]);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -24,8 +25,37 @@ export const GraphCanvas: React.FC = () => {
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [isLoading, setIsLoading] = useState(false);
+  const [isLiveGraph, setIsLiveGraph] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadGraph() {
+      try {
+        setIsLoading(true);
+        const projects = await fetchProjects();
+        if (projects && projects.length > 0) {
+          const graphData = await fetchProjectGraph(projects[0].id);
+          if (isMounted && graphData.nodes && graphData.nodes.length > 0) {
+            setNodes(graphData.nodes);
+            setEdges(graphData.edges);
+            setSelectedNode(graphData.nodes[0] || null);
+            setIsLiveGraph(true);
+          }
+        }
+      } catch {
+        // Fallback to DEMO_GRAPH_DATA
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+    loadGraph();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleZoomIn = () => setZoom((prev) => Math.min(prev + 0.15, 2.0));
   const handleZoomOut = () => setZoom((prev) => Math.max(prev - 0.15, 0.5));
@@ -136,30 +166,42 @@ export const GraphCanvas: React.FC = () => {
           )}
         </div>
 
-        {/* Zoom Controls */}
-        <div className="flex items-center gap-1 bg-[#11182A] p-1 rounded-xl border border-[#273249]">
-          <button
-            onClick={handleZoomIn}
-            className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            title="Zoom In"
-          >
-            <ZoomIn className="h-4 w-4" />
-          </button>
-          <span className="font-mono text-[10px] text-slate-400 px-1">{Math.round(zoom * 100)}%</span>
-          <button
-            onClick={handleZoomOut}
-            className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            title="Zoom Out"
-          >
-            <ZoomOut className="h-4 w-4" />
-          </button>
-          <button
-            onClick={handleResetZoom}
-            className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            title="Reset View"
-          >
-            <Maximize2 className="h-4 w-4" />
-          </button>
+        {/* Zoom Controls & Status */}
+        <div className="flex items-center gap-2">
+          {isLiveGraph ? (
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-mono bg-emerald-950/60 border border-emerald-800/60 text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" /> Live Graph
+            </span>
+          ) : (
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-mono bg-amber-950/60 border border-amber-800/60 text-amber-400">
+              Sample Graph
+            </span>
+          )}
+
+          <div className="flex items-center gap-1 bg-[#11182A] p-1 rounded-xl border border-[#273249]">
+            <button
+              onClick={handleZoomIn}
+              className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              title="Zoom In"
+            >
+              <ZoomIn className="h-4 w-4" />
+            </button>
+            <span className="font-mono text-[10px] text-slate-400 px-1">{Math.round(zoom * 100)}%</span>
+            <button
+              onClick={handleZoomOut}
+              className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              title="Zoom Out"
+            >
+              <ZoomOut className="h-4 w-4" />
+            </button>
+            <button
+              onClick={handleResetZoom}
+              className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              title="Reset View"
+            >
+              <Maximize2 className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </div>
 

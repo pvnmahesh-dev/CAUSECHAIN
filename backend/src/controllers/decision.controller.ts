@@ -20,6 +20,8 @@ import {
   MalformedUuidError,
   DecisionCodeExistsError,
   RevisionVersionConflictError,
+  RevisionNotFoundError,
+  MissingParameterError,
 } from '../errors/validation.errors';
 import { ProjectAccessDeniedError } from '../errors/rbac.errors';
 import {
@@ -548,6 +550,193 @@ export class DecisionController {
           decisionId: decision.id,
           revisions,
           total: revisions.length,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * Retrieve a specific historical revision snapshot by version code (e.g. "v1.0") or revision UUID.
+   */
+  async getRevisionByVersion(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const decisionId = req.params.id as string;
+      const versionParam = req.params.version as string;
+
+      const decision =
+        req.resolvedDecision || (await this.repo.findById(decisionId, false));
+      if (!decision) {
+        throw new DecisionNotFoundError();
+      }
+
+      if (decision.projectId !== req.project!.id) {
+        throw new ProjectAccessDeniedError(
+          'Access denied: resource does not belong to the specified project.'
+        );
+      }
+
+      const isUuid = isValidUuid(versionParam);
+      const revision = await prisma.decisionRevision.findFirst({
+        where: {
+          decisionId: decision.id,
+          OR: [
+            { version: versionParam.trim() },
+            ...(isUuid ? [{ id: versionParam.trim() }] : []),
+          ],
+        },
+        include: {
+          author: {
+            select: { id: true, name: true, email: true, role: true, avatarUrl: true },
+          },
+        },
+      });
+
+      if (!revision) {
+        throw new RevisionNotFoundError(`Revision '${versionParam}' not found for this decision.`);
+      }
+
+      res.status(200).json({
+        status: 'success',
+        statusCode: 200,
+        data: {
+          revision,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * Compare two historical revisions and compute property-level field changes and reasoning diffs.
+   */
+  async compareRevisions(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const decisionId = req.params.id as string;
+
+      const fromVer = (req.query.from || req.query.fromVersion) as string;
+      const toVer = (req.query.to || req.query.toVersion) as string;
+
+      if (!fromVer) {
+        throw new MissingParameterError('from', "Query parameter 'from' (or 'fromVersion') is required.");
+      }
+      if (!toVer) {
+        throw new MissingParameterError('to', "Query parameter 'to' (or 'toVersion') is required.");
+      }
+
+      const decision =
+        req.resolvedDecision || (await this.repo.findById(decisionId, false));
+      if (!decision) {
+        throw new DecisionNotFoundError();
+      }
+
+      if (decision.projectId !== req.project!.id) {
+        throw new ProjectAccessDeniedError(
+          'Access denied: resource does not belong to the specified project.'
+        );
+      }
+
+      const isFromUuid = isValidUuid(fromVer);
+      const isToUuid = isValidUuid(toVer);
+
+      const [revFrom, revTo] = await Promise.all([
+        prisma.decisionRevision.findFirst({
+          where: {
+            decisionId: decision.id,
+            OR: [
+              { version: fromVer.trim() },
+              ...(isFromUuid ? [{ id: fromVer.trim() }] : []),
+            ],
+          },
+          include: {
+            author: { select: { id: true, name: true, email: true, role: true, avatarUrl: true } },
+          },
+        }),
+        prisma.decisionRevision.findFirst({
+          where: {
+            decisionId: decision.id,
+            OR: [
+              { version: toVer.trim() },
+              ...(isToUuid ? [{ id: toVer.trim() }] : []),
+            ],
+          },
+          include: {
+            author: { select: { id: true, name: true, email: true, role: true, avatarUrl: true } },
+          },
+        }),
+      ]);
+
+      if (!revFrom) {
+        throw new RevisionNotFoundError(`Revision 'from' (${fromVer}) was not found.`);
+      }
+      if (!revTo) {
+        throw new RevisionNotFoundError(`Revision 'to' (${toVer}) was not found.`);
+      }
+
+      const snapA = (revFrom.snapshot || {}) as Record<string, any>;
+      const snapB = (revTo.snapshot || {}) as Record<string, any>;
+
+      // Compute field-level deltas
+      const candidateFields = [
+        'title',
+        'description',
+        'category',
+        'status',
+        'priority',
+        'riskScore',
+        'reasoning',
+        'expectedOutcome',
+        'actualOutcome',
+      ];
+
+      const fieldDeltas: Array<{ field: string; oldValue: any; newValue: any }> = [];
+      for (const field of candidateFields) {
+        const valA = snapA[field] ?? null;
+        const valB = snapB[field] ?? null;
+        if (JSON.stringify(valA) !== JSON.stringify(valB)) {
+          fieldDeltas.push({ field, oldValue: valA, newValue: valB });
+        }
+      }
+
+      // Reasoning diff
+      let reasoningDiff = { added: [] as string[], removed: [] as string[] };
+      if (revTo.reasoningDiff && typeof revTo.reasoningDiff === 'object') {
+        reasoningDiff = revTo.reasoningDiff as { added: string[]; removed: string[] };
+      } else {
+        const textA = typeof snapA.reasoning === 'string' ? snapA.reasoning : '';
+        const textB = typeof snapB.reasoning === 'string' ? snapB.reasoning : '';
+        if (textA !== textB) {
+          reasoningDiff = {
+            added: textB ? [textB] : [],
+            removed: textA ? [textA] : [],
+          };
+        }
+      }
+
+      res.status(200).json({
+        status: 'success',
+        statusCode: 200,
+        data: {
+          decisionId: decision.id,
+          decisionCode: decision.code,
+          from: {
+            id: revFrom.id,
+            version: revFrom.version,
+            changeSummary: revFrom.changeSummary,
+            author: revFrom.author,
+            createdAt: revFrom.createdAt,
+          },
+          to: {
+            id: revTo.id,
+            version: revTo.version,
+            changeSummary: revTo.changeSummary,
+            author: revTo.author,
+            createdAt: revTo.createdAt,
+          },
+          fieldDeltas,
+          reasoningDiff,
         },
       });
     } catch (err) {

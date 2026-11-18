@@ -1,9 +1,26 @@
+import { apiClient } from '@/lib/auth/apiClient';
+import {
+  Decision,
+  Project,
+  GraphNode,
+  GraphEdge,
+  DecisionRevision,
+  ScenarioAlternative,
+} from '@/types';
+
 export interface HealthResponse {
   status: 'ok' | 'error';
   service: string;
   timestamp: string;
   uptime: number;
   environment: string;
+}
+
+export interface ApiResponse<T> {
+  status: string;
+  statusCode: number;
+  message?: string;
+  data: T;
 }
 
 const getApiBaseUrl = (): string => {
@@ -17,7 +34,7 @@ export async function checkBackendHealth(): Promise<HealthResponse> {
   const response = await fetch(url, {
     method: 'GET',
     headers: {
-      'Accept': 'application/json',
+      Accept: 'application/json',
     },
     cache: 'no-store',
   });
@@ -30,3 +47,291 @@ export async function checkBackendHealth(): Promise<HealthResponse> {
   return data;
 }
 
+// ============================================================================
+// PROJECTS
+// ============================================================================
+
+export async function fetchProjects(): Promise<Project[]> {
+  const res = await apiClient.get<ApiResponse<{ projects: Project[] }>>('/api/projects');
+  return res.data?.projects || [];
+}
+
+// ============================================================================
+// DECISIONS API
+// ============================================================================
+
+export async function fetchDecisionsByProject(
+  projectId: string,
+  params: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    category?: string;
+    priority?: string;
+    search?: string;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+  } = {}
+): Promise<{ decisions: Decision[]; total: number }> {
+  const query = new URLSearchParams();
+  if (params.page) query.set('page', String(params.page));
+  if (params.limit) query.set('limit', String(params.limit));
+  if (params.status && params.status !== 'all') query.set('status', params.status);
+  if (params.category && params.category !== 'all') query.set('category', params.category);
+  if (params.priority && params.priority !== 'all') query.set('priority', params.priority);
+  if (params.search) query.set('search', params.search);
+  if (params.sortBy) query.set('sortBy', params.sortBy);
+  if (params.sortOrder) query.set('sortOrder', params.sortOrder);
+
+  const qs = query.toString();
+  const endpoint = `/api/projects/${projectId}/decisions${qs ? `?${qs}` : ''}`;
+  const res = await apiClient.get<ApiResponse<{ decisions: any[]; pagination: { total: number } }>>(endpoint);
+
+  // Map to frontend Decision structure if needed
+  const decisions = (res.data?.decisions || []).map((d: any) => ({
+    id: d.id,
+    code: d.code,
+    title: d.title,
+    description: d.description,
+    category: d.category?.toLowerCase() || 'architecture',
+    status: d.status?.toLowerCase().replace('_', '-') || 'draft',
+    priority: d.priority?.toLowerCase() || 'medium',
+    owner: {
+      name: d.author?.name || 'Architect',
+      avatar: d.author?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100',
+      role: d.author?.role || 'Staff Eng',
+    },
+    projectId: d.projectId,
+    projectName: d.project?.name || 'Architectural Workspace',
+    createdAt: d.createdAt,
+    updatedAt: d.updatedAt,
+    reasoning: d.reasoning,
+    assumptions: (d.assumptions || []).map((a: any) => a.statement || String(a)),
+    evidenceIds: (d.evidenceRefs || []).map((e: any) => e.mongoEvidenceId || e.id),
+    alternativesConsidered: d.alternatives || [],
+    expectedOutcome: d.expectedOutcome,
+    actualOutcome: d.actualOutcome,
+    riskScore: d.riskScore ?? 0,
+    reviewers: (d.reviewers || []).map((r: any) => ({
+      name: r.user?.name || 'Reviewer',
+      avatar: r.user?.avatarUrl || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100',
+      status: r.status?.toLowerCase() || 'pending',
+    })),
+    tags: (d.tags || []).map((t: any) => t.tag?.name || t.name || String(t)),
+  }));
+
+  return {
+    decisions,
+    total: res.data?.pagination?.total ?? decisions.length,
+  };
+}
+
+export async function fetchDecisionDossier(projectId: string, id: string): Promise<any> {
+  const res = await apiClient.get<ApiResponse<{ decision: any }>>(`/api/projects/${projectId}/decisions/${id}`);
+  return res.data?.decision;
+}
+
+export async function createDecision(projectId: string, data: any): Promise<any> {
+  const res = await apiClient.post<ApiResponse<{ decision: any }>>(`/api/projects/${projectId}/decisions`, data);
+  return res.data?.decision;
+}
+
+// ============================================================================
+// CAUSAL GRAPH & RELATIONSHIPS
+// ============================================================================
+
+export async function fetchProjectGraph(projectId: string): Promise<{
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  meta: { decisionCount: number; edgeCount: number };
+}> {
+  const res = await apiClient.get<
+    ApiResponse<{
+      nodes: GraphNode[];
+      edges: GraphEdge[];
+      meta: { decisionCount: number; edgeCount: number };
+    }>
+  >(`/api/projects/${projectId}/graph`);
+
+  return (
+    res.data || {
+      nodes: [],
+      edges: [],
+      meta: { decisionCount: 0, edgeCount: 0 },
+    }
+  );
+}
+
+export async function fetchBlastRadius(projectId: string, decisionId: string, maxDepth = 10): Promise<any> {
+  const res = await apiClient.get<ApiResponse<any>>(
+    `/api/projects/${projectId}/decisions/${decisionId}/blast-radius?maxDepth=${maxDepth}`
+  );
+  return res.data;
+}
+
+export async function fetchLineage(projectId: string, decisionId: string, maxDepth = 10): Promise<any> {
+  const res = await apiClient.get<ApiResponse<any>>(
+    `/api/projects/${projectId}/decisions/${decisionId}/lineage?maxDepth=${maxDepth}`
+  );
+  return res.data;
+}
+
+export async function createRelationship(
+  projectId: string,
+  data: {
+    sourceDecisionId: string;
+    targetDecisionId: string;
+    type?: string;
+    rationale?: string;
+    weight?: number;
+  }
+): Promise<any> {
+  const res = await apiClient.post<ApiResponse<{ relationship: any }>>(
+    `/api/projects/${projectId}/relationships`,
+    data
+  );
+  return res.data?.relationship;
+}
+
+export async function deleteRelationship(projectId: string, relationshipId: string): Promise<void> {
+  await apiClient.delete(`/api/projects/${projectId}/relationships/${relationshipId}`);
+}
+
+// ============================================================================
+// TIME MACHINE & HISTORICAL REVISIONS
+// ============================================================================
+
+export async function fetchDecisionRevisions(
+  projectId: string,
+  decisionId: string
+): Promise<DecisionRevision[]> {
+  const res = await apiClient.get<ApiResponse<{ revisions: any[] }>>(
+    `/api/projects/${projectId}/decisions/${decisionId}/revisions`
+  );
+  const revisions = res.data?.revisions || [];
+  return revisions.map((r: any) => ({
+    id: r.id,
+    decisionId: r.decisionId,
+    version: r.version,
+    timestamp: r.createdAt,
+    author: {
+      name: r.author?.name || 'Architect',
+      avatar: r.author?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100',
+      role: r.author?.role || 'Author',
+    },
+    changeSummary: r.changeSummary,
+    changes: [],
+    reasoningDiff: r.reasoningDiff,
+  }));
+}
+
+export async function fetchRevisionSnapshot(
+  projectId: string,
+  decisionId: string,
+  version: string
+): Promise<any> {
+  const res = await apiClient.get<ApiResponse<{ revision: any }>>(
+    `/api/projects/${projectId}/decisions/${decisionId}/revisions/${version}`
+  );
+  return res.data?.revision;
+}
+
+export async function compareRevisions(
+  projectId: string,
+  decisionId: string,
+  from: string,
+  to: string
+): Promise<any> {
+  const res = await apiClient.get<ApiResponse<any>>(
+    `/api/projects/${projectId}/decisions/${decisionId}/revisions/compare?from=${encodeURIComponent(
+      from
+    )}&to=${encodeURIComponent(to)}`
+  );
+  return res.data;
+}
+
+// ============================================================================
+// WHAT-IF SCENARIOS
+// ============================================================================
+
+export async function fetchDecisionScenarios(
+  projectId: string,
+  decisionId: string
+): Promise<ScenarioAlternative[]> {
+  const res = await apiClient.get<ApiResponse<{ scenarios: any[] }>>(
+    `/api/projects/${projectId}/decisions/${decisionId}/scenarios`
+  );
+  return (res.data?.scenarios || []).map((s: any) => ({
+    id: s.id,
+    name: s.name,
+    description: s.description,
+    divergencePoint: s.divergencePoint,
+    impactScore: s.impactScore,
+    riskAssessment: s.riskAssessment,
+    estimatedCostChange: s.estimatedCostChange,
+    pros: s.pros || [],
+    cons: s.cons || [],
+    recommendationLevel: (s.recommendationLevel?.toLowerCase() || 'viable') as any,
+  }));
+}
+
+export async function createScenario(
+  projectId: string,
+  decisionId: string,
+  data: {
+    name: string;
+    description: string;
+    divergencePoint: string;
+    riskAssessment: string;
+    estimatedCostChange: string;
+    impactScore?: number;
+    recommendationLevel?: string;
+    pros?: string[];
+    cons?: string[];
+  }
+): Promise<any> {
+  const res = await apiClient.post<ApiResponse<{ scenario: any }>>(
+    `/api/projects/${projectId}/decisions/${decisionId}/scenarios`,
+    data
+  );
+  return res.data?.scenario;
+}
+
+export async function deleteScenario(projectId: string, scenarioId: string): Promise<void> {
+  await apiClient.delete(`/api/projects/${projectId}/scenarios/${scenarioId}`);
+}
+
+// ============================================================================
+// ANALYTICS & ADVANCED SEARCH
+// ============================================================================
+
+export async function fetchProjectAnalytics(projectId: string): Promise<any> {
+  const res = await apiClient.get<ApiResponse<any>>(`/api/projects/${projectId}/analytics`);
+  return res.data;
+}
+
+export async function fetchCausalImpact(projectId: string): Promise<any> {
+  const res = await apiClient.get<ApiResponse<any>>(`/api/projects/${projectId}/analytics/causal-impact`);
+  return res.data;
+}
+
+export async function fetchDecisionsGroupBy(
+  projectId: string,
+  field: 'category' | 'status' | 'priority'
+): Promise<any[]> {
+  const res = await apiClient.get<ApiResponse<{ field: string; groups: any[] }>>(
+    `/api/projects/${projectId}/decisions/group-by?field=${field}`
+  );
+  return res.data?.groups || [];
+}
+
+export async function searchProject(
+  projectId: string,
+  query: string,
+  type = 'all'
+): Promise<any> {
+  const res = await apiClient.get<ApiResponse<any>>(
+    `/api/projects/${projectId}/search?q=${encodeURIComponent(query)}&type=${type}`
+  );
+  return res.data;
+}

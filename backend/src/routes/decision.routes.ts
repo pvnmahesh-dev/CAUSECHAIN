@@ -116,6 +116,30 @@ router.get(
   (req, res, next) => decisionController.listRevisions(req, res, next)
 );
 
+// Compare two revisions (IMPORTANT: registered before dynamic :version route)
+router.get(
+  '/projects/:projectId/decisions/:id/revisions/compare',
+  authenticate,
+  validateUuidParam('projectId'),
+  validateUuidParam('id'),
+  resolveDecisionProject(),
+  requireProjectAccess(),
+  requireCapability('PROJECT_READ'),
+  (req, res, next) => decisionController.compareRevisions(req, res, next)
+);
+
+// Retrieve specific historical snapshot by version code (e.g. "v1.0") or revision UUID
+router.get(
+  '/projects/:projectId/decisions/:id/revisions/:version',
+  authenticate,
+  validateUuidParam('projectId'),
+  validateUuidParam('id'),
+  resolveDecisionProject(),
+  requireProjectAccess(),
+  requireCapability('PROJECT_READ'),
+  (req, res, next) => decisionController.getRevisionByVersion(req, res, next)
+);
+
 // Delete decision (Supervisor / Owner / Admin only; rejects APPROVED)
 router.delete(
   '/projects/:projectId/decisions/:id',

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, GitPullRequestDraft, FolderGit2, Archive, ArrowRight, X } from 'lucide-react';
 import { DEMO_DECISIONS, DEMO_PROJECTS, DEMO_EVIDENCE } from '@/data/mockData';
+import { fetchProjects, searchProject } from '@/services/api';
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -28,16 +29,42 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const [liveResults, setLiveResults] = useState<any | null>(null);
+
+  useEffect(() => {
+    if (!query.trim()) {
+      setLiveResults(null);
+      return;
+    }
+    const handler = setTimeout(async () => {
+      try {
+        const projects = await fetchProjects();
+        if (projects && projects.length > 0) {
+          const res = await searchProject(projects[0].id, query.trim());
+          if (res?.results) {
+            setLiveResults(res.results);
+          }
+        }
+      } catch {
+        // Fallback to local filter
+      }
+    }, 250);
+    return () => clearTimeout(handler);
+  }, [query]);
+
   if (!isOpen) return null;
 
   const normalizedQuery = query.toLowerCase().trim();
+  const isLive = Boolean(liveResults?.decisions?.length || liveResults?.evidence?.length || liveResults?.scenarios?.length);
 
-  const matchingDecisions = DEMO_DECISIONS.filter(
-    (d) =>
-      d.title.toLowerCase().includes(normalizedQuery) ||
-      d.code.toLowerCase().includes(normalizedQuery) ||
-      d.tags.some((t) => t.toLowerCase().includes(normalizedQuery))
-  );
+  const matchingDecisions = liveResults?.decisions && liveResults.decisions.length > 0
+    ? liveResults.decisions
+    : DEMO_DECISIONS.filter(
+        (d) =>
+          d.title.toLowerCase().includes(normalizedQuery) ||
+          d.code.toLowerCase().includes(normalizedQuery) ||
+          (d.tags && d.tags.some((t: string) => t.toLowerCase().includes(normalizedQuery)))
+      );
 
   const matchingProjects = DEMO_PROJECTS.filter(
     (p) =>
@@ -45,11 +72,13 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
       p.description.toLowerCase().includes(normalizedQuery)
   );
 
-  const matchingEvidence = DEMO_EVIDENCE.filter(
-    (e) =>
-      e.title.toLowerCase().includes(normalizedQuery) ||
-      e.fileName.toLowerCase().includes(normalizedQuery)
-  );
+  const matchingEvidence = liveResults?.evidence && liveResults.evidence.length > 0
+    ? liveResults.evidence
+    : DEMO_EVIDENCE.filter(
+        (e) =>
+          e.title.toLowerCase().includes(normalizedQuery) ||
+          e.fileName.toLowerCase().includes(normalizedQuery)
+      );
 
   const handleSelect = (url: string) => {
     onClose();
@@ -82,6 +111,24 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
           </kbd>
         </div>
 
+        {/* Dataset source indicator */}
+        <div className="px-4 py-1.5 bg-[#0D1222] border-b border-[#273249] flex items-center justify-between text-[11px] font-mono">
+          {isLive ? (
+            <span className="flex items-center gap-1.5 text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Live Workspace Search
+            </span>
+          ) : (
+            <span className="flex items-center gap-1.5 text-amber-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              Sample Search Dataset
+            </span>
+          )}
+          <span className="text-slate-400 text-[10px]">
+            {isLive ? 'PostgreSQL & MongoDB' : 'Demonstration Data'}
+          </span>
+        </div>
+
         {/* Results Container */}
         <div className="overflow-y-auto p-4 space-y-4 text-xs">
           {/* Decisions */}
@@ -91,7 +138,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
                 Decisions ({matchingDecisions.length})
               </p>
               <div className="space-y-1">
-                {matchingDecisions.map((d) => (
+                {matchingDecisions.map((d: any) => (
                   <button
                     key={d.id}
                     onClick={() => handleSelect('/decisions')}
@@ -149,7 +196,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
                 Evidence Items ({matchingEvidence.length})
               </p>
               <div className="space-y-1">
-                {matchingEvidence.map((e) => (
+                {matchingEvidence.map((e: any) => (
                   <button
                     key={e.id}
                     onClick={() => handleSelect('/evidence')}

@@ -1,16 +1,47 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { DEMO_REVISIONS } from '@/data/mockData';
+import { DecisionRevision } from '@/types';
 import { History } from 'lucide-react';
+import { fetchProjects, fetchDecisionsByProject, fetchDecisionRevisions } from '@/services/api';
 
 export const RevisionComparisonView: React.FC = () => {
+  const [revisions, setRevisions] = useState<DecisionRevision[]>(DEMO_REVISIONS);
   const [selectedRevId, setSelectedRevId] = useState<string>(DEMO_REVISIONS[0].id);
 
-  const selectedRev = DEMO_REVISIONS.find((r) => r.id === selectedRevId) || DEMO_REVISIONS[0];
-  const previousRevIndex = DEMO_REVISIONS.findIndex((r) => r.id === selectedRevId) + 1;
+  const [isLiveSource, setIsLiveSource] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadRevisions() {
+      try {
+        const projects = await fetchProjects();
+        if (projects && projects.length > 0) {
+          const decResult = await fetchDecisionsByProject(projects[0].id);
+          if (decResult && decResult.decisions && decResult.decisions.length > 0) {
+            const liveRevs = await fetchDecisionRevisions(projects[0].id, decResult.decisions[0].id);
+            if (isMounted && liveRevs && liveRevs.length > 0) {
+              setRevisions(liveRevs);
+              setSelectedRevId(liveRevs[0].id);
+              setIsLiveSource(true);
+            }
+          }
+        }
+      } catch {
+        // Fallback to DEMO_REVISIONS
+      }
+    }
+    loadRevisions();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const selectedRev = revisions.find((r) => r.id === selectedRevId) || revisions[0];
+  const previousRevIndex = revisions.findIndex((r) => r.id === selectedRevId) + 1;
   const previousRev =
-    previousRevIndex < DEMO_REVISIONS.length ? DEMO_REVISIONS[previousRevIndex] : null;
+    previousRevIndex < revisions.length ? revisions[previousRevIndex] : null;
 
   return (
     <div className="space-y-6">
@@ -20,14 +51,23 @@ export const RevisionComparisonView: React.FC = () => {
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
             <History className="h-4 w-4 text-cyan-400" />
             <span>Decision Revision Timeline (DEC-104)</span>
+            {isLiveSource ? (
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-950/60 border border-emerald-800/60 text-emerald-400">
+                Live PostgreSQL Revisions
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-950/60 border border-amber-800/60 text-amber-400">
+                Sample Revision Dataset
+              </span>
+            )}
           </div>
           <span className="font-mono text-xs text-slate-400">
-            {DEMO_REVISIONS.length} Revisions Recorded
+            {revisions.length} Revisions Recorded
           </span>
         </div>
 
         <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
-          {DEMO_REVISIONS.map((rev) => {
+          {revisions.map((rev) => {
             const isSelected = rev.id === selectedRevId;
             return (
               <button

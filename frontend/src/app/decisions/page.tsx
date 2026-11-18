@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { DemoDataBanner } from '@/components/common/DemoDataBanner';
@@ -11,7 +11,8 @@ import { CreateDecisionModal } from '@/components/decisions/CreateDecisionModal'
 import { DecisionDetailDrawer } from '@/components/decisions/DecisionDetailDrawer';
 import { DEMO_DECISIONS } from '@/data/mockData';
 import { Decision, DecisionStatus } from '@/types';
-import { Search, Plus, ChevronRight } from 'lucide-react';
+import { Search, Plus, ChevronRight, Loader2 } from 'lucide-react';
+import { fetchProjects, fetchDecisionsByProject } from '@/services/api';
 
 function DecisionsContent() {
   const searchParams = useSearchParams();
@@ -29,6 +30,33 @@ function DecisionsContent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'date' | 'risk' | 'priority'>('date');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isLiveSource, setIsLiveSource] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadDecisions() {
+      try {
+        setIsLoading(true);
+        const projects = await fetchProjects();
+        if (projects && projects.length > 0) {
+          const res = await fetchDecisionsByProject(projects[0].id);
+          if (isMounted && res.decisions && res.decisions.length > 0) {
+            setDecisions(res.decisions);
+            setIsLiveSource(true);
+          }
+        }
+      } catch {
+        // Fallback to DEMO_DECISIONS when offline
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+    loadDecisions();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const tabs = [
     { id: 'all', label: 'All Decisions', count: decisions.length },
@@ -105,7 +133,14 @@ function DecisionsContent() {
 
   return (
     <div className="space-y-6">
-      <DemoDataBanner message="Showing enterprise Architectural Decision Records (ADRs). Real database transactions activate in Phase 3." />
+      {isLiveSource ? (
+        <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 text-xs shadow-sm font-mono">
+          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span><strong>LIVE BACKEND:</strong> Serving Architectural Decision Records directly from PostgreSQL workspace database.</span>
+        </div>
+      ) : (
+        <DemoDataBanner message="Sample Reference Dataset: Live API offline or unauthenticated. Displaying architectural reference decisions." />
+      )}
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

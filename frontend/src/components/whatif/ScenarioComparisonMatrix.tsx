@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { DEMO_SCENARIOS } from '@/data/mockData';
 import { ScenarioAlternative } from '@/types';
-import { GitFork, CheckCircle, XCircle, Plus } from 'lucide-react';
+import { GitFork, CheckCircle, XCircle, Plus, Loader2 } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { Modal } from '@/components/common/Modal';
+import { fetchProjects, fetchDecisionsByProject, fetchDecisionScenarios, createScenario as apiCreateScenario } from '@/services/api';
 
 export const ScenarioComparisonMatrix: React.FC = () => {
   const [scenarios, setScenarios] = useState<ScenarioAlternative[]>(DEMO_SCENARIOS);
@@ -15,16 +16,48 @@ export const ScenarioComparisonMatrix: React.FC = () => {
   const [newScenarioName, setNewScenarioName] = useState('');
   const [newScenarioDesc, setNewScenarioDesc] = useState('');
   const [newScenarioCost, setNewScenarioCost] = useState('');
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [activeDecisionId, setActiveDecisionId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLiveSource, setIsLiveSource] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadScenarios() {
+      try {
+        const projects = await fetchProjects();
+        if (projects && projects.length > 0) {
+          if (isMounted) setActiveProjectId(projects[0].id);
+          const decResult = await fetchDecisionsByProject(projects[0].id);
+          if (decResult && decResult.decisions && decResult.decisions.length > 0) {
+            const decId = decResult.decisions[0].id;
+            if (isMounted) setActiveDecisionId(decId);
+            const liveScenarios = await fetchDecisionScenarios(projects[0].id, decId);
+            if (isMounted && liveScenarios && liveScenarios.length > 0) {
+              setScenarios(liveScenarios);
+              setSelectedScenarioId(liveScenarios[0].id);
+              setIsLiveSource(true);
+            }
+          }
+        }
+      } catch {
+        // Fallback to DEMO_SCENARIOS
+      }
+    }
+    loadScenarios();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const activeScenario = scenarios.find((s) => s.id === selectedScenarioId) || scenarios[0];
 
-  const handleCreateScenario = (e: React.FormEvent) => {
+  const handleCreateScenario = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newScenarioName.trim()) return;
+    if (!newScenarioName.trim() || isSubmitting) return;
 
-    const newScen: ScenarioAlternative = {
-      id: `sc-${Date.now()}`,
-      name: newScenarioName,
+    const payload = {
+      name: newScenarioName.trim(),
       description: newScenarioDesc || 'User-defined counterfactual scenario for impact simulation.',
       divergencePoint: 'Custom Architectural Branch',
       impactScore: 84,
@@ -32,6 +65,44 @@ export const ScenarioComparisonMatrix: React.FC = () => {
       estimatedCostChange: newScenarioCost || '-$50,000 / year',
       pros: ['Tailored to custom business criteria', 'Independent execution pipeline'],
       cons: ['Requires new custom integration test suite'],
+      recommendationLevel: 'viable',
+    };
+
+    if (activeProjectId && activeDecisionId) {
+      try {
+        setIsSubmitting(true);
+        const created = await apiCreateScenario(activeProjectId, activeDecisionId, payload);
+        if (created) {
+          const formatted: ScenarioAlternative = {
+            id: created.id,
+            name: created.name,
+            description: created.description,
+            divergencePoint: created.divergencePoint,
+            impactScore: created.impactScore,
+            riskAssessment: created.riskAssessment,
+            estimatedCostChange: created.estimatedCostChange,
+            pros: created.pros || [],
+            cons: created.cons || [],
+            recommendationLevel: (created.recommendationLevel?.toLowerCase() || 'viable') as any,
+          };
+          setScenarios([...scenarios, formatted]);
+          setSelectedScenarioId(formatted.id);
+          setIsModalOpen(false);
+          setNewScenarioName('');
+          setNewScenarioDesc('');
+          setNewScenarioCost('');
+          return;
+        }
+      } catch {
+        // Fallback to local state update below
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
+
+    const newScen: ScenarioAlternative = {
+      id: `sc-${Date.now()}`,
+      ...payload,
       recommendationLevel: 'viable',
     };
 
@@ -59,9 +130,20 @@ export const ScenarioComparisonMatrix: React.FC = () => {
       {/* Top Selector & Action */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-[#273249] bg-[#11182A]">
         <div>
-          <span className="font-mono text-xs uppercase text-cyan-400 font-bold block mb-1">
-            Active Baseline Decision: DEC-104
-          </span>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="font-mono text-xs uppercase text-cyan-400 font-bold">
+              Active Baseline Decision: DEC-104
+            </span>
+            {isLiveSource ? (
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-950/60 border border-emerald-800/60 text-emerald-400">
+                Live PostgreSQL Scenarios
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-950/60 border border-amber-800/60 text-amber-400">
+                Sample Scenario Dataset
+              </span>
+            )}
+          </div>
           <h3 className="text-base font-bold text-slate-100 tracking-tight">
             Scenario Counterfactual Sandbox
           </h3>
