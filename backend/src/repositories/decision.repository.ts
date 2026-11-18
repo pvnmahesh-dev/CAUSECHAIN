@@ -8,6 +8,11 @@ import {
   Prisma,
 } from '@prisma/client';
 import prisma from '../config/database';
+import {
+  DecisionNotFoundError,
+  DecisionNotDraftError,
+  CannotDeleteApprovedDecisionError,
+} from '../errors/validation.errors';
 
 export interface CreateDecisionData {
   code: string;
@@ -134,31 +139,31 @@ export class DecisionRepository {
       where: { id },
       include: includeFullDossier
         ? {
-            project: { select: { id: true, name: true, slug: true, category: true } },
-            author: { select: { id: true, name: true, email: true, role: true, avatarUrl: true } },
-            assumptions: true,
-            alternatives: true,
-            reviewers: {
-              include: {
-                user: { select: { id: true, name: true, email: true, role: true, avatarUrl: true } },
-              },
+          project: { select: { id: true, name: true, slug: true, category: true } },
+          author: { select: { id: true, name: true, email: true, role: true, avatarUrl: true } },
+          assumptions: true,
+          alternatives: true,
+          reviewers: {
+            include: {
+              user: { select: { id: true, name: true, email: true, role: true, avatarUrl: true } },
             },
-            evidenceRefs: true,
-            revisions: {
-              orderBy: { createdAt: 'desc' },
-              select: { id: true, version: true, changeSummary: true, createdAt: true, authorId: true },
+          },
+          evidenceRefs: true,
+          revisions: {
+            orderBy: { createdAt: 'desc' },
+            select: { id: true, version: true, changeSummary: true, createdAt: true, authorId: true },
+          },
+          outgoingEdges: {
+            include: {
+              targetDecision: { select: { id: true, code: true, title: true, status: true } },
             },
-            outgoingEdges: {
-              include: {
-                targetDecision: { select: { id: true, code: true, title: true, status: true } },
-              },
+          },
+          incomingEdges: {
+            include: {
+              sourceDecision: { select: { id: true, code: true, title: true, status: true } },
             },
-            incomingEdges: {
-              include: {
-                sourceDecision: { select: { id: true, code: true, title: true, status: true } },
-              },
-            },
-          }
+          },
+        }
         : undefined,
     });
   }
@@ -248,20 +253,38 @@ export class DecisionRepository {
 
   /**
    * Update a decision and record an immutable version revision in a single atomic transaction.
+   * Concurrency Invariant (SEC-01 & SEC-03):
+   * 1. Acquires an exclusive row lock on the decision row (SELECT ... FOR UPDATE).
+   * 2. Enforces that the decision status is still DRAFT under the lock, rejecting non-drafts with 409 Conflict.
+   * 3. Calculates the next version sequentially inside the serialized transaction if not explicitly specified.
    */
   async updateWithRevision(
     id: string,
     updateData: Prisma.DecisionUpdateInput,
     revisionData: {
-      version: string;
+      version?: string;
       changeSummary: string;
       authorId: string;
       reasoningDiff?: Prisma.InputJsonValue;
+      enforceDraftStatus?: boolean;
     },
     externalTx?: Prisma.TransactionClient
   ): Promise<{ decision: Decision; revision: DecisionRevision }> {
     const execute = async (tx: Prisma.TransactionClient) => {
-      // 1. Fetch current snapshot before update
+      // 1. Acquire exclusive row lock and enforce DRAFT status invariant inside PostgreSQL transaction (SEC-01)
+      const locked = await tx.$queryRaw<Array<{ id: string; status: DecisionStatus }>>`
+        SELECT id, status FROM decisions WHERE id = ${id}::uuid FOR UPDATE
+      `;
+
+      if (!locked || locked.length === 0) {
+        throw new DecisionNotFoundError();
+      }
+
+      if (revisionData.enforceDraftStatus && locked[0].status !== DecisionStatus.DRAFT) {
+        throw new DecisionNotDraftError();
+      }
+
+      // 2. Fetch current snapshot before update
       const currentDecision = await tx.decision.findUniqueOrThrow({
         where: { id },
         include: {
@@ -270,17 +293,28 @@ export class DecisionRepository {
         },
       });
 
-      // 2. Perform decision update
+      // 3. Serialized version calculation under row lock (SEC-03)
+      let versionToUse: string;
+      if (revisionData.version && revisionData.version.trim()) {
+        versionToUse = revisionData.version.trim();
+      } else {
+        const revisionCount = await tx.decisionRevision.count({
+          where: { decisionId: id },
+        });
+        versionToUse = `v1.${revisionCount + 1}`;
+      }
+
+      // 4. Perform decision update
       const updatedDecision = await tx.decision.update({
         where: { id },
         data: updateData,
       });
 
-      // 3. Persist immutable revision snapshot
+      // 5. Persist immutable revision snapshot
       const revision = await tx.decisionRevision.create({
         data: {
           decisionId: id,
-          version: revisionData.version,
+          version: versionToUse,
           changeSummary: revisionData.changeSummary,
           snapshot: currentDecision as unknown as Prisma.InputJsonValue,
           reasoningDiff: revisionData.reasoningDiff,
@@ -298,13 +332,69 @@ export class DecisionRepository {
   }
 
   /**
-   * Delete a decision by UUID.
+   * Delete a decision by UUID with atomic status protection.
+   * Concurrency Invariant (SEC-02):
+   * 1. Acquires an exclusive row lock on the decision row (SELECT ... FOR UPDATE).
+   * 2. Enforces that APPROVED decisions can NEVER be deleted, rejecting with 409 Conflict.
+   * 3. Prevents check-then-act races against concurrent approval transactions.
    */
-  async delete(id: string, tx?: Prisma.TransactionClient): Promise<Decision> {
-    const client = tx || prisma;
-    return client.decision.delete({
-      where: { id },
-    });
+  async delete(id: string, externalTx?: Prisma.TransactionClient): Promise<Decision> {
+    const execute = async (tx: Prisma.TransactionClient) => {
+      // 1. Acquire exclusive row lock on the decision
+      const locked = await tx.$queryRaw<Array<{ id: string; status: DecisionStatus; code: string }>>`
+        SELECT id, status, code FROM decisions WHERE id = ${id}::uuid FOR UPDATE
+      `;
+
+      if (!locked || locked.length === 0) {
+        throw new DecisionNotFoundError();
+      }
+
+      const record = locked[0];
+
+      // 2. Database boundary invariant: APPROVED decisions can NEVER be deleted (SEC-02)
+      if (record.status === DecisionStatus.APPROVED) {
+        throw new CannotDeleteApprovedDecisionError();
+      }
+
+      // 3. Perform cascaded relational deletion
+      return tx.decision.delete({
+        where: { id },
+      });
+    };
+
+    if (externalTx) {
+      return execute(externalTx);
+    }
+    return prisma.$transaction(execute);
+  }
+
+  /**
+   * Atomically transition decision status with exclusive row locking.
+   */
+  async updateStatus(
+    id: string,
+    newStatus: DecisionStatus,
+    externalTx?: Prisma.TransactionClient
+  ): Promise<Decision> {
+    const execute = async (tx: Prisma.TransactionClient) => {
+      const locked = await tx.$queryRaw<Array<{ id: string; status: DecisionStatus }>>`
+        SELECT id, status FROM decisions WHERE id = ${id}::uuid FOR UPDATE
+      `;
+
+      if (!locked || locked.length === 0) {
+        throw new DecisionNotFoundError();
+      }
+
+      return tx.decision.update({
+        where: { id },
+        data: { status: newStatus },
+      });
+    };
+
+    if (externalTx) {
+      return execute(externalTx);
+    }
+    return prisma.$transaction(execute);
   }
 
   /**

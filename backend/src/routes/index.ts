@@ -3,6 +3,7 @@ import healthRoutes from './health.routes';
 import evidenceRoutes from './evidence.routes';
 import authRoutes from './auth.routes';
 import projectRoutes from './project.routes';
+import decisionRoutes from './decision.routes';
 import authTestRoutes from './authTest.routes';
 import rbacTestRoutes from './rbacTest.routes';
 
@@ -28,6 +29,7 @@ export function createApiRouter(options: ApiRouterOptions = {}): Router {
   router.use('/', evidenceRoutes);
   router.use('/auth', authRoutes);
   router.use('/', projectRoutes);
+  router.use('/', decisionRoutes);
 
   // Non-production test & demonstration routes
   if (!isProduction) {

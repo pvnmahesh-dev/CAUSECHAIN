@@ -38,6 +38,9 @@ async function runAllSuites(): Promise<boolean> {
   let rbacSuccess = false;
   let boundarySuccess = false;
   let lifecycleSuccess = false;
+  let contextResolutionSuccess = false;
+  let decisionApiSuccess = false;
+  let decisionConcurrencySuccess = false;
 
   // Suite 1: PostgreSQL + Prisma Relational Verification
   try {
@@ -111,6 +114,32 @@ async function runAllSuites(): Promise<boolean> {
     console.error('Auth lifecycle suite encountered fatal error:', err);
   }
 
+  // Suite 10: Parameter Validation & Context Resolution (Phase 3.3.2 Milestone 7 Stage 1)
+  try {
+    const { runContextResolutionVerificationSuite } = await import('./verifyContextResolution');
+    contextResolutionSuccess = await runContextResolutionVerificationSuite();
+  } catch (err) {
+    console.error('Context resolution suite encountered fatal error:', err);
+  }
+
+  // Suite 11: Production Decision REST API & Governance (Phase 3.3.2 Milestone 7 Stage 2)
+  try {
+    const { runDecisionApiVerificationSuite } = await import('./verifyDecisionApi');
+    decisionApiSuccess = await runDecisionApiVerificationSuite();
+  } catch (err) {
+    console.error('Decision API suite encountered fatal error:', err);
+  }
+
+  // Suite 12: Decision Concurrency Hardening (Phase 3.3.2 Milestone 7 Stage 2)
+  try {
+    const { runDecisionConcurrencyVerificationSuite } = await import(
+      './verifyDecisionConcurrency'
+    );
+    decisionConcurrencySuccess = await runDecisionConcurrencyVerificationSuite();
+  } catch (err) {
+    console.error('Decision concurrency suite encountered fatal error:', err);
+  }
+
   console.log('===============================================================');
   console.log('                   FINAL VERIFICATION SUMMARY                  ');
   console.log('===============================================================');
@@ -123,6 +152,9 @@ async function runAllSuites(): Promise<boolean> {
   console.log(`RBAC & Governance Layer (M5):       ${rbacSuccess ? '✅ PASSED' : '❌ FAILED'}`);
   console.log(`Route Boundary Layer (Prod Safety): ${boundarySuccess ? '✅ PASSED' : '❌ FAILED'}`);
   console.log(`Auth Lifecycle Layer (M6):          ${lifecycleSuccess ? '✅ PASSED' : '❌ FAILED'}`);
+  console.log(`Context Resolution Layer (M7.1):    ${contextResolutionSuccess ? '✅ PASSED' : '❌ FAILED'}`);
+  console.log(`Decision REST API Layer (M7.2):     ${decisionApiSuccess ? '✅ PASSED' : '❌ FAILED'}`);
+  console.log(`Decision Concurrency Layer (M7.2):  ${decisionConcurrencySuccess ? '✅ PASSED' : '❌ FAILED'}`);
   console.log('===============================================================\n');
 
   return (
@@ -134,7 +166,10 @@ async function runAllSuites(): Promise<boolean> {
     authMiddlewareSuccess &&
     rbacSuccess &&
     boundarySuccess &&
-    lifecycleSuccess
+    lifecycleSuccess &&
+    contextResolutionSuccess &&
+    decisionApiSuccess &&
+    decisionConcurrencySuccess
   );
 }
 
