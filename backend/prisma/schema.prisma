@@ -1,0 +1,372 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// =========================================================================
+// ENUMS
+// =========================================================================
+
+enum UserRole {
+  ADMIN
+  ARCHITECT
+  REVIEWER
+  VIEWER
+}
+
+enum ProjectStatus {
+  ACTIVE
+  IN_REVIEW
+  ARCHIVED
+}
+
+enum DecisionStatus {
+  DRAFT
+  UNDER_REVIEW
+  APPROVED
+  CONTESTED
+  ARCHIVED
+}
+
+enum DecisionPriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum DecisionCategory {
+  ARCHITECTURE
+  INFRASTRUCTURE
+  SECURITY
+  DATA
+  AI_ML
+  COMPLIANCE
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  FLAGGED
+}
+
+enum AssumptionStatus {
+  VALID
+  UNTESTED
+  INVALIDATED
+}
+
+enum RelationshipType {
+  SUPPORTS
+  CONTRADICTS
+  DEPENDS_ON
+  LEADS_TO
+  ALTERNATIVE_TO
+}
+
+enum RecommendationLevel {
+  RECOMMENDED
+  VIABLE
+  DISCOURAGED
+}
+
+// =========================================================================
+// IDENTITY, SESSIONS & WORKSPACES
+// =========================================================================
+
+model User {
+  id           String        @id @default(uuid()) @db.Uuid
+  email        String        @unique @db.VarChar(255)
+  passwordHash String        @map("password_hash") @db.VarChar(255)
+  name         String        @db.VarChar(100)
+  avatarUrl    String?       @map("avatar_url") @db.VarChar(512)
+  role         UserRole      @default(ARCHITECT)
+  isActive     Boolean       @default(true) @map("is_active")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relationships
+  refreshTokens      RefreshToken[]
+  ownedProjects      Project[]          @relation("ProjectOwner")
+  projectMemberships ProjectMember[]
+  authoredDecisions  Decision[]         @relation("DecisionAuthor")
+  assignedReviews    DecisionReviewer[]
+  authoredRevisions  DecisionRevision[] @relation("RevisionAuthor")
+  createdScenarios   Scenario[]         @relation("ScenarioAuthor")
+
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+model RefreshToken {
+  id         String   @id @default(uuid()) @db.Uuid
+  tokenHash  String   @unique @map("token_hash") @db.VarChar(64) // SHA-256 hash of random 256-bit token
+  userId     String   @map("user_id") @db.Uuid
+  familyId   String   @map("family_id") @db.Uuid // Token family UUID for automatic reuse/replay detection
+  revoked    Boolean  @default(false)
+  replacedBy String?  @map("replaced_by") @db.Uuid // Pointer to newly rotated child token
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz // Timestamp of state changes; powers concurrency grace window
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model Project {
+  id          String        @id @default(uuid()) @db.Uuid
+  slug        String        @unique @db.VarChar(100)
+  name        String        @db.VarChar(150)
+  description String        @db.Text
+  category    String        @db.VarChar(100)
+  status      ProjectStatus @default(ACTIVE)
+  healthScore Int           @default(100) @map("health_score") // 0-100
+  ownerId     String        @map("owner_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relationships
+  owner     User            @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members   ProjectMember[]
+  decisions Decision[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  roleTitle String   @default("Contributor") @map("role_title") @db.VarChar(100)
+  joinedAt  DateTime @default(now()) @map("joined_at") @db.Timestamptz
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+// =========================================================================
+// ARCHITECTURAL DECISIONS (ADRs)
+// =========================================================================
+
+model Decision {
+  id              String           @id @default(uuid()) @db.Uuid
+  code            String           @unique @db.VarChar(20) // e.g. "DEC-104"
+  title           String           @db.VarChar(255)
+  description     String           @db.Text
+  category        DecisionCategory @default(ARCHITECTURE)
+  status          DecisionStatus   @default(DRAFT)
+  priority        DecisionPriority @default(MEDIUM)
+  riskScore       Int              @default(0) @map("risk_score") // 0-100
+  reasoning       String           @db.Text
+  expectedOutcome String           @map("expected_outcome") @db.Text
+  actualOutcome   String?          @map("actual_outcome") @db.Text
+  projectId       String           @map("project_id") @db.Uuid
+  authorId        String           @map("author_id") @db.Uuid
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relationships
+  project      Project                @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author       User                   @relation("DecisionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  assumptions  Assumption[]
+  alternatives Alternative[]
+  reviewers    DecisionReviewer[]
+  evidenceRefs DecisionEvidenceRef[]
+  revisions    DecisionRevision[]
+  scenarios    Scenario[]
+  tags         DecisionTag[]
+
+  // Causal Graph Relationships (Self-Referencing Adjacency)
+  outgoingEdges DecisionRelationship[] @relation("OutgoingEdges")
+  incomingEdges DecisionRelationship[] @relation("IncomingEdges")
+
+  @@index([projectId, status])
+  @@index([authorId])
+  @@index([code])
+  @@index([category])
+  @@index([priority])
+  @@map("decisions")
+}
+
+model DecisionReviewer {
+  id         String       @id @default(uuid()) @db.Uuid
+  decisionId String       @map("decision_id") @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  status     ReviewStatus @default(PENDING)
+  feedback   String?      @db.Text
+  reviewedAt DateTime?    @map("reviewed_at") @db.Timestamptz
+
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([decisionId, userId])
+  @@index([userId])
+  @@map("decision_reviewers")
+}
+
+// =========================================================================
+// ASSUMPTIONS, ALTERNATIVES & OUTCOMES
+// =========================================================================
+
+model Assumption {
+  id                 String           @id @default(uuid()) @db.Uuid
+  decisionId         String           @map("decision_id") @db.Uuid
+  statement          String           @db.Text
+  status             AssumptionStatus @default(VALID)
+  validationCriteria String?          @map("validation_criteria") @db.Text
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@index([decisionId])
+  @@map("assumptions")
+}
+
+model Alternative {
+  id              String   @id @default(uuid()) @db.Uuid
+  decisionId      String   @map("decision_id") @db.Uuid
+  name            String   @db.VarChar(200)
+  pros            String[] @default([])
+  cons            String[] @default([])
+  rejectionReason String   @map("rejection_reason") @db.Text
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@index([decisionId])
+  @@map("alternatives")
+}
+
+// =========================================================================
+// CAUSAL GRAPH (RELATIONSHIPS)
+// =========================================================================
+
+model DecisionRelationship {
+  id               String           @id @default(uuid()) @db.Uuid
+  sourceDecisionId String           @map("source_decision_id") @db.Uuid
+  targetDecisionId String           @map("target_decision_id") @db.Uuid
+  type             RelationshipType @default(LEADS_TO)
+  rationale        String?          @db.Text
+  weight           Float            @default(1.0)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  sourceDecision Decision @relation("OutgoingEdges", fields: [sourceDecisionId], references: [id], onDelete: Cascade)
+  targetDecision Decision @relation("IncomingEdges", fields: [targetDecisionId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceDecisionId, targetDecisionId, type])
+  @@index([sourceDecisionId])
+  @@index([targetDecisionId])
+  @@index([type])
+  @@map("decision_relationships")
+}
+
+// =========================================================================
+// MONGODB BRIDGE: EVIDENCE REFERENCES
+// =========================================================================
+
+model DecisionEvidenceRef {
+  id              String   @id @default(uuid()) @db.Uuid
+  decisionId      String   @map("decision_id") @db.Uuid
+  mongoEvidenceId String   @map("mongo_evidence_id") @db.VarChar(36) // Hex representation of MongoDB ObjectId
+  checksumSha256  String   @map("checksum_sha256") @db.VarChar(64) // SHA-256 digest for authoritative physical file reference counting
+  referenceType   String   @default("primary_proof") @map("reference_type") @db.VarChar(50)
+  relevanceScore  Int      @default(100) @map("relevance_score") // 0-100
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@unique([decisionId, mongoEvidenceId])
+  @@index([decisionId])
+  @@index([mongoEvidenceId])
+  @@index([checksumSha256]) // B-tree indexed for fast ACID reference counts during file lifecycle audits
+  @@map("decision_evidence_refs")
+}
+
+// =========================================================================
+// TIME MACHINE REVISIONS (IMMUTABLE SNAPSHOTS)
+// =========================================================================
+
+model DecisionRevision {
+  id            String   @id @default(uuid()) @db.Uuid
+  decisionId    String   @map("decision_id") @db.Uuid
+  version       String   @db.VarChar(20) // e.g. "v1.0", "v2.1"
+  changeSummary String   @map("change_summary") @db.Text
+  snapshot      Json     @db.JsonB // Full JSON snapshot of the decision state at this revision
+  reasoningDiff Json?    @map("reasoning_diff") @db.JsonB // { added: [], removed: [] }
+  authorId      String   @map("author_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  author   User     @relation("RevisionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@unique([decisionId, version])
+  @@index([decisionId])
+  @@map("decision_revisions")
+}
+
+// =========================================================================
+// WHAT-IF COUNTERFACTUAL SCENARIOS
+// =========================================================================
+
+model Scenario {
+  id                  String              @id @default(uuid()) @db.Uuid
+  decisionId          String              @map("decision_id") @db.Uuid
+  name                String              @db.VarChar(200)
+  description         String              @db.Text
+  divergencePoint     String              @map("divergence_point") @db.VarChar(255)
+  impactScore         Int                 @default(50) @map("impact_score") // 0-100
+  riskAssessment      String              @map("risk_assessment") @db.Text
+  estimatedCostChange String              @map("estimated_cost_change") @db.VarChar(100)
+  pros                String[]            @default([])
+  cons                String[]            @default([])
+  recommendationLevel RecommendationLevel @default(VIABLE) @map("recommendation_level")
+  createdById         String              @map("created_by_id") @db.Uuid
+  createdAt           DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  decision  Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  createdBy User     @relation("ScenarioAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([decisionId])
+  @@map("scenarios")
+}
+
+// =========================================================================
+// TAXONOMY & TAGGING
+// =========================================================================
+
+model Tag {
+  id        String        @id @default(uuid()) @db.Uuid
+  name      String        @unique @db.VarChar(50)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  decisions DecisionTag[]
+
+  @@map("tags")
+}
+
+model DecisionTag {
+  decisionId String @map("decision_id") @db.Uuid
+  tagId      String @map("tag_id") @db.Uuid
+
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  tag      Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([decisionId, tagId])
+  @@index([tagId])
+  @@map("decision_tags")
+}
+

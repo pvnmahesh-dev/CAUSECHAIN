@@ -2,20 +2,22 @@
 
 > *Every decision has a reason. Every reason has evidence. Every consequence has a history.*
 
-CAUSECHAIN is an intelligent platform designed to reconstruct, analyze, and trace the causal chains behind architectural and technical decisions. By excavating the evidence, constraints, and downstream impacts of past choices, CAUSECHAIN empowers engineering and product teams to make informed decisions and prevent recurring failures.
+CAUSECHAIN is an enterprise decision-intelligence platform designed to reconstruct, analyze, and trace the causal chains behind architectural and technical decisions. By excavating the evidence, constraints, and downstream impacts of past choices, CAUSECHAIN empowers engineering and product teams to make informed decisions and prevent recurring failures.
 
 ---
 
 ## Technology Stack
 
-### Frontend
+### Frontend (Phase 2 UI/UX)
 - **Framework:** Next.js (App Router, Turbopack)
 - **UI Library:** React 19
-- **Language:** TypeScript
-- **Styling:** Tailwind CSS
+- **Language:** TypeScript (Strict Mode)
+- **Styling:** Tailwind CSS (Custom enterprise theme)
+- **Iconography:** Lucide React
+- **Data Visualization:** Recharts
 - **Code Quality:** ESLint
 
-### Backend
+### Backend (Phase 1 Foundation)
 - **Runtime:** Node.js (v20+)
 - **Framework:** Express.js
 - **Language:** TypeScript
@@ -32,134 +34,166 @@ CAUSECHAIN is an intelligent platform designed to reconstruct, analyze, and trac
 
 ---
 
+## Design System & Theme
+
+CAUSECHAIN employs a distinctive, high-density enterprise dark theme:
+
+| Element | Color Hex | Usage |
+| :--- | :--- | :--- |
+| **Main Background** | `#080B16` | Viewport body and root containers |
+| **Secondary Background** | `#0D1222` | Navbars, sidebars, sub-panels |
+| **Card Background** | `#11182A` | Primary cards and widget surfaces |
+| **Elevated Surface** | `#172036` | Dropdowns, hover states, modals |
+| **Primary Violet** | `#8B5CF6` | Brand accent, decision markers |
+| **Electric Cyan** | `#22D3EE` | Key interactive controls, links |
+| **Primary Text** | `#F8FAFC` | Headings and high-contrast labels |
+| **Secondary Text** | `#94A3B8` | Subtitles and descriptive metadata |
+| **Border Color** | `#273249` | Subtle structural dividing lines |
+| **Success Status** | `#22C55E` | Approved decisions, verified evidence |
+| **Warning Status** | `#F59E0B` | Under review, untested assumptions |
+| **Danger Status** | `#EF4444` | Contradictions detected, critical risks |
+
+---
+
+## Application Routes & Capabilities
+
+1. **Gateway (`/`):** Executive overview with direct module shortcuts and live Phase 1 backend connectivity verification.
+2. **Dashboard (`/dashboard`):** Real-time decision velocity charts, status breakdown, 6 core metric counters, recent decisions, and active vulnerability monitors.
+3. **Projects (`/projects`):** Architectural workspaces with category filtering, decision count, and empirical health scores.
+4. **Decisions (`/decisions`):** Comprehensive Architectural Decision Record (ADR) manager with interactive creation modal and multi-tab detail drawer (Overview, Reasoning, Assumptions, Evidence, Alternatives, Dependencies, Outcomes, History).
+5. **Graph Explorer (`/graph`):** Relationship visualizer featuring pan/zoom controls, node type filters, and connection side drawer.
+6. **Evidence Vault (`/evidence`):** Repository for benchmarks, telemetry traces, and compliance audits with drag-and-drop simulated upload.
+7. **AI Decision Council (`/ai-council`):** Multi-agent chamber hosting Historian, Evidence Analyst, Risk Analyst, and Strategist agents with interactive execution pipeline and synthesis reports.
+8. **Decision Time Machine (`/time-machine`):** Vertical revision timeline with side-by-side field diffing and rationale evolution comparison.
+9. **What-If Lab (`/what-if`):** Counterfactual simulation sandbox to branch decisions and project cost/risk tradeoffs.
+10. **Analytics (`/analytics`):** Quantitative telemetry dashboards covering category distributions, review velocity, and risk ratings.
+11. **Settings (`/settings`):** Team reviewer roles, Google Gemini API parameters, and alert configurations.
+
+---
+
 ## Project Structure
 
 ```
 CAUSECHAIN/
+├── package.json                  # Root development orchestrator & scripts
 ├── frontend/                     # Next.js App Router frontend
-│   ├── public/                   # Static assets
 │   ├── src/
-│   │   ├── app/                  # Next.js App Router pages and layout
-│   │   ├── components/           # Reusable UI components
-│   │   └── services/             # API clients and data fetchers
-│   ├── .env.example              # Frontend environment template
-│   ├── package.json
-│   ├── tsconfig.json
-│   └── eslint.config.mjs
-├── backend/                      # Express.js TypeScript API server
-│   ├── src/
-│   │   ├── config/               # Environment & app configuration
-│   │   ├── controllers/          # Request handlers
-│   │   ├── jobs/                 # Background jobs (future phases)
-│   │   ├── middleware/           # Error, 404, security, logging
-│   │   ├── models/               # Domain models (future phases)
-│   │   ├── repositories/         # Data access layer (future phases)
-│   │   ├── routes/               # API route definitions
-│   │   ├── services/             # Business logic layer (future phases)
-│   │   ├── sockets/              # WebSocket handlers (future phases)
-│   │   ├── tests/                # Automated tests (future phases)
-│   │   ├── utils/                # Helper utilities (future phases)
-│   │   └── server.ts             # Express server entry point
-│   ├── .env.example              # Backend environment template
+│   │   ├── app/                  # Application pages (11 routes)
+│   │   │   ├── ai-council/
+│   │   │   ├── analytics/
+│   │   │   ├── dashboard/
+│   │   │   ├── decisions/
+│   │   │   ├── evidence/
+│   │   │   ├── graph/
+│   │   │   ├── projects/
+│   │   │   ├── settings/
+│   │   │   ├── time-machine/
+│   │   │   ├── what-if/
+│   │   │   ├── globals.css
+│   │   │   ├── layout.tsx
+│   │   │   └── page.tsx
+│   │   ├── components/           # Modular component library
+│   │   │   ├── ai/
+│   │   │   ├── analytics/
+│   │   │   ├── common/
+│   │   │   ├── dashboard/
+│   │   │   ├── decisions/
+│   │   │   ├── evidence/
+│   │   │   ├── graph/
+│   │   │   ├── layout/
+│   │   │   ├── projects/
+│   │   │   ├── timemachine/
+│   │   │   └── whatif/
+│   │   ├── data/                 # Demonstration datasets
+│   │   │   └── mockData.ts
+│   │   ├── services/             # API clients
+│   │   │   └── api.ts
+│   │   └── types/                # Strict TypeScript contracts
+│   │       └── index.ts
+│   ├── .env.example
 │   ├── package.json
 │   └── tsconfig.json
-├── docs/                         # Architecture & design documentation
+├── backend/                      # Express.js TypeScript API server
+│   ├── src/
+│   │   ├── config/
+│   │   ├── controllers/
+│   │   ├── middleware/
+│   │   ├── routes/
+│   │   └── server.ts
+│   ├── .env.example
+│   ├── package.json
+│   └── tsconfig.json
+├── docs/                         # Architecture documentation
 │   └── SYSTEM_ARCHITECTURE.md
-├── .gitignore                    # Global git ignore configuration
-└── README.md                     # Project documentation
-```
-
----
-
-## Environment Configuration
-
-### Frontend Configuration (`frontend/.env.local`)
-Copy the example template:
-```bash
-cp frontend/.env.example frontend/.env.local
-```
-Key variables:
-- `NEXT_PUBLIC_API_URL`: Base URL of the backend API (e.g., `http://localhost:5000`).
-
-### Backend Configuration (`backend/.env`)
-Copy the example template:
-```bash
-cp backend/.env.example backend/.env
-```
-Key variables:
-- `PORT`: HTTP port for Express (default: `5000`).
-- `NODE_ENV`: Runtime mode (`development` | `production` | `test`).
-- `CORS_ORIGIN`: Allowed origins for CORS (default: `http://localhost:3000`).
-- Placeholders for future phases: `DATABASE_URL`, `MONGODB_URI`, `REDIS_URL`, `JWT_SECRET`, `GEMINI_API_KEY`, `GEMINI_MODEL`.
-
----
-
-## Installation Instructions
-
-Ensure Node.js (v20+ or v22+) and npm are installed on your machine.
-
-### 1. Install Backend Dependencies
-```bash
-cd backend
-npm install
-```
-
-### 2. Install Frontend Dependencies
-```bash
-cd frontend
-npm install
+├── .gitignore
+└── README.md
 ```
 
 ---
 
 ## Startup Instructions
 
-### Running the Backend
+### 1. Unified Development Command (Recommended)
 
-In the `backend` directory:
+Run both the Next.js frontend and Express backend concurrently from the project root:
+
 ```bash
-# Start in development mode with hot-reloading (via tsx)
+# Install root orchestrator dependencies (first-time only)
+npm install
+
+# Concurrently start frontend (port 3000) and backend (port 5000)
 npm run dev
-
-# Or build and run production compiled code
-npm run build
-npm start
 ```
-The backend will be available at `http://localhost:5000`.  
-Health check endpoint: `http://localhost:5000/api/health`.
 
-### Running the Frontend
+Output is color-coded with distinct prefixes:
+- `[FRONTEND]` (Cyan) &mdash; Next.js dev server on [http://localhost:3000](http://localhost:3000)
+- `[BACKEND]` (Magenta) &mdash; Express dev server on [http://localhost:5000](http://localhost:5000)
 
-In the `frontend` directory:
+Pressing `Ctrl+C` cleanly terminates both development servers concurrently without leaving orphaned background processes.
+
+#### Additional Root Commands
 ```bash
-# Start the development server
-npm run dev
-
-# Or compile and launch the production build
-npm run build
-npm start
+npm run dev:frontend   # Run only the frontend dev server
+npm run dev:backend    # Run only the backend dev server
+npm run build          # Build both frontend and backend
+npm run typecheck      # Type check backend
+npm run test:db        # Run backend cross-database test suite
 ```
-The frontend will be available at `http://localhost:3000`.
+
+### 2. Independent Service Execution
+
+Each workspace service can still be started and managed independently:
+
+#### Backend Service
+```bash
+cd backend
+npm install
+npm run dev     # Starts on http://localhost:5000
+```
+Health check endpoint: `http://localhost:5000/api/health`
+
+#### Frontend Application
+```bash
+cd frontend
+npm install
+npm run dev     # Starts on http://localhost:3000
+```
 
 ---
 
 ## Quality Verification
 
-### TypeScript Type Checking
 ```bash
-# Backend
-cd backend && npm run typecheck
+# Frontend Code Quality & TypeScript
+cd frontend
+npm run lint          # 0 errors, 0 warnings
+npx tsc --noEmit      # Strict type check
 
-# Frontend
-cd frontend && npx tsc --noEmit
+# Production Build
+npm run build         # Compiles all 14 static route bundles
+
+# Backend Verification
+cd ../backend
+npm run typecheck     # Backend type check
+npm run build         # Compile to dist/
 ```
-
-### Production Builds
-```bash
-# Backend build
-cd backend && npm run build
-
-# Frontend build
-cd frontend && npm run build
-```
-

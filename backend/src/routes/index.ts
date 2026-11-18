@@ -1,9 +1,44 @@
 import { Router } from 'express';
 import healthRoutes from './health.routes';
+import evidenceRoutes from './evidence.routes';
+import authRoutes from './auth.routes';
+import projectRoutes from './project.routes';
+import authTestRoutes from './authTest.routes';
+import rbacTestRoutes from './rbacTest.routes';
 
-const router = Router();
+export interface ApiRouterOptions {
+  nodeEnv?: string;
+}
 
-router.use('/', healthRoutes);
+/**
+ * Creates and configures the top-level API router.
+ *
+ * Production-Boundary Invariant:
+ * Demonstration and test routers (/api/rbac-test and /api/auth-test) are strictly
+ * excluded when NODE_ENV === 'production'. They are mounted only in 'development'
+ * and 'test' environments to prevent unauthorized demonstration endpoint exposure.
+ */
+export function createApiRouter(options: ApiRouterOptions = {}): Router {
+  const router = Router();
+  const currentEnv = options.nodeEnv || process.env.NODE_ENV || 'development';
+  const isProduction = currentEnv === 'production';
 
-export default router;
+  // Core production routes
+  router.use('/', healthRoutes);
+  router.use('/', evidenceRoutes);
+  router.use('/auth', authRoutes);
+  router.use('/', projectRoutes);
+
+  // Non-production test & demonstration routes
+  if (!isProduction) {
+    router.use('/auth-test', authTestRoutes);
+    router.use('/rbac-test', rbacTestRoutes);
+  }
+
+  return router;
+}
+
+const defaultRouter = createApiRouter();
+export default defaultRouter;
+
 
