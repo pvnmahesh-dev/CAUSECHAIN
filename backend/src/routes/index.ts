@@ -7,6 +7,7 @@ import decisionRoutes from './decision.routes';
 import relationshipRoutes from './relationship.routes';
 import scenarioRoutes from './scenario.routes';
 import analyticsRoutes from './analytics.routes';
+import aiCouncilRoutes from './aiCouncil.routes';
 import authTestRoutes from './authTest.routes';
 import rbacTestRoutes from './rbacTest.routes';
 
@@ -36,6 +37,7 @@ export function createApiRouter(options: ApiRouterOptions = {}): Router {
   router.use('/', decisionRoutes);
   router.use('/', relationshipRoutes);
   router.use('/', scenarioRoutes);
+  router.use('/', aiCouncilRoutes);
 
   // Non-production test & demonstration routes
   if (!isProduction) {

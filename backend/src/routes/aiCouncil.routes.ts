@@ -1,0 +1,43 @@
+import { Router } from 'express';
+import { aiCouncilController } from '../controllers/aiCouncil.controller';
+import { authenticate } from '../middleware/authenticate';
+import { requireProjectAccess, requireCapability } from '../middleware/authorizeProject';
+import { csrfGuard } from '../middleware/csrfGuard';
+import { validateUuidParam } from '../middleware/validateParams';
+
+const router = Router();
+
+// Trigger Multi-Agent Deliberation (SSE stream or JSON)
+router.post(
+  '/projects/:projectId/decisions/:decisionId/ai-council/deliberate',
+  authenticate,
+  validateUuidParam('projectId'),
+  validateUuidParam('decisionId'),
+  requireProjectAccess(),
+  requireCapability('AI_DELIBERATION_TRIGGER'),
+  csrfGuard,
+  aiCouncilController.deliberate.bind(aiCouncilController)
+);
+
+// List Deliberation Runs for a Decision
+router.get(
+  '/projects/:projectId/decisions/:decisionId/ai-council/runs',
+  authenticate,
+  validateUuidParam('projectId'),
+  validateUuidParam('decisionId'),
+  requireProjectAccess(),
+  requireCapability('PROJECT_READ'),
+  aiCouncilController.listRunsForDecision.bind(aiCouncilController)
+);
+
+// Get Specific Deliberation Run Dossier
+router.get(
+  '/projects/:projectId/ai-council/runs/:sessionId',
+  authenticate,
+  validateUuidParam('projectId'),
+  requireProjectAccess(),
+  requireCapability('PROJECT_READ'),
+  aiCouncilController.getRunDetails.bind(aiCouncilController)
+);
+
+export default router;

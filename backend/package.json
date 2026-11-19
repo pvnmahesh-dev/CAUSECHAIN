@@ -17,9 +17,11 @@
     "test:boundary": "tsx src/tests/verifyRouteBoundary.ts",
     "test:lifecycle": "tsx src/tests/verifyAuthLifecycle.ts",
     "test:csrf": "tsx src/tests/verifyCsrfPolicy.ts",
-    "test:rate-limiter": "tsx src/tests/verifyRateLimiterTrust.ts"
+    "test:rate-limiter": "tsx src/tests/verifyRateLimiterTrust.ts",
+    "test:ai-council": "tsx src/tests/verifyAiCouncil.ts"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "@prisma/client": "^6.4.1",
     "argon2": "^0.45.2",
     "cors": "^2.8.5",

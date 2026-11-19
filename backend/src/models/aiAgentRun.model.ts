@@ -26,6 +26,9 @@ export interface IAIAgentRun extends Document {
   findings: IAgentFinding[];
   synthesis_summary: string;
   integrity_hash: string; // SHA-256 computed on content
+  raw_report?: any;
+  model_name?: string;
+  estimated_cost_usd?: number;
   created_at: Date;
   updated_at: Date;
 }
@@ -85,6 +88,9 @@ const AIAgentRunSchema = new Schema<IAIAgentRun>(
     findings: [AgentFindingSchema],
     synthesis_summary: { type: String, default: '' },
     integrity_hash: { type: String, required: true, trim: true },
+    raw_report: { type: Schema.Types.Mixed },
+    model_name: { type: String, trim: true },
+    estimated_cost_usd: { type: Number, default: 0 },
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },

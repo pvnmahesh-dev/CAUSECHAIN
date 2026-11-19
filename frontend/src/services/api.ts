@@ -335,3 +335,114 @@ export async function searchProject(
   );
   return res.data;
 }
+
+// ============================================================================
+// AI COUNCIL API (PHASE 4: GEMINI DECISION COUNCIL)
+// ============================================================================
+
+export interface CouncilRunSummary {
+  sessionId: string;
+  decisionId: string;
+  projectId: string;
+  status: string;
+  tokensConsumed: number;
+  executionMs: number;
+  agentsParticipated: string[];
+  synthesisSummary: string;
+  integrityHash: string;
+  createdAt: string;
+  report?: any;
+}
+
+export async function fetchAICouncilRuns(
+  projectId: string,
+  decisionId: string
+): Promise<CouncilRunSummary[]> {
+  const res = await apiClient.get<ApiResponse<CouncilRunSummary[]>>(
+    `/api/projects/${projectId}/decisions/${decisionId}/ai-council/runs`
+  );
+  return res.data || [];
+}
+
+export async function fetchAICouncilRunDetails(
+  projectId: string,
+  sessionId: string
+): Promise<any> {
+  const res = await apiClient.get<ApiResponse<any>>(
+    `/api/projects/${projectId}/ai-council/runs/${sessionId}`
+  );
+  return res.data;
+}
+
+export async function deliberateAICouncilStream(
+  projectId: string,
+  decisionId: string,
+  onEvent: (event: any) => void,
+  options: { mock?: boolean } = {}
+): Promise<() => void> {
+  const baseUrl = getApiBaseUrl();
+  const token = typeof window !== 'undefined' ? localStorage.getItem('causechain_access_token') : null;
+  const mockQuery = options.mock ? '&mock=true' : '';
+  const url = `${baseUrl}/api/projects/${projectId}/decisions/${decisionId}/ai-council/deliberate?stream=true${mockQuery}`;
+
+  const controller = new AbortController();
+
+  fetch(url, {
+    method: 'POST',
+    headers: {
+      Accept: 'text/event-stream',
+      Authorization: token ? `Bearer ${token}` : '',
+      'Content-Type': 'application/json',
+    },
+    signal: controller.signal,
+  })
+    .then(async (res) => {
+      if (!res.ok) {
+        throw new Error(`SSE HTTP Error ${res.status}: ${res.statusText}`);
+      }
+      const reader = res.body?.getReader();
+      if (!reader) return;
+
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split('\n\n');
+        buffer = parts.pop() || '';
+
+        for (const part of parts) {
+          const lines = part.trim().split('\n');
+          let eventType = 'message';
+          let eventData = '';
+
+          for (const line of lines) {
+            if (line.startsWith('event: ')) {
+              eventType = line.slice(7).trim();
+            } else if (line.startsWith('data: ')) {
+              eventData = line.slice(6).trim();
+            }
+          }
+
+          if (eventData) {
+            try {
+              const parsed = JSON.parse(eventData);
+              onEvent({ type: eventType, data: parsed });
+            } catch {
+              onEvent({ type: eventType, data: eventData });
+            }
+          }
+        }
+      }
+    })
+    .catch((err) => {
+      if (err.name !== 'AbortError') {
+        onEvent({ type: 'error', data: { message: err.message } });
+      }
+    });
+
+  return () => controller.abort();
+}

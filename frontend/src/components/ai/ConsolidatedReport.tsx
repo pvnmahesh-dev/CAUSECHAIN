@@ -8,17 +8,46 @@ import {
   Download,
   ThumbsUp,
   RotateCcw,
+  ShieldCheck,
 } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 
-export const ConsolidatedReport: React.FC = () => {
+export interface ConsolidatedReportProps {
+  report?: {
+    sessionId?: string;
+    decisionCode?: string;
+    decisionTitle?: string;
+    executiveSummary?: string;
+    consensusScore?: number;
+    tensionsAndDisagreements?: string[];
+    actionableRecommendations?: string[];
+    integrityHash?: string;
+    totalExecutionMs?: number;
+    estimatedCostUsd?: number;
+    agentFindings?: {
+      chronos?: any;
+      veritas?: any;
+      sentron?: any;
+      athena?: any;
+    };
+  } | null;
+}
+
+export const ConsolidatedReport: React.FC<ConsolidatedReportProps> = ({ report }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const handleAction = (msg: string) => {
     setFeedback(`Action Recorded: ${msg}`);
     setTimeout(() => setFeedback(null), 4000);
   };
+
+  const isLive = !!report;
+  const consensusScore = report?.consensusScore ?? 88;
+  const sessionLabel = report?.sessionId || 'CR-2026-11';
+  const decisionHeader = report?.decisionCode && report?.decisionTitle
+    ? `${report.decisionCode}: ${report.decisionTitle}`
+    : 'DEC-104 & DEC-112';
 
   return (
     <div className="rounded-2xl border border-[#273249] bg-[#11182A] p-6 shadow-xl shadow-black/50 space-y-6">
@@ -27,17 +56,24 @@ export const ConsolidatedReport: React.FC = () => {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="font-mono text-xs px-2 py-0.5 rounded bg-violet-950 text-violet-300 border border-violet-800/50">
-              SYNTHESIS REPORT #CR-2026-11
+              SYNTHESIS REPORT #{sessionLabel}
             </span>
-            <Badge variant="warning" dot>
-              Contradiction Detected
-            </Badge>
+            {isLive ? (
+              <Badge variant="cyan" dot>
+                Live Council Consensus ({consensusScore}/100)
+              </Badge>
+            ) : (
+              <Badge variant="warning" dot>
+                Contradiction Detected
+              </Badge>
+            )}
           </div>
           <h3 className="text-lg font-bold text-slate-100 tracking-tight">
-            Multi-Agent Archaeological Audit: DEC-104 & DEC-112
+            Multi-Agent Archaeological Audit: {decisionHeader}
           </h3>
           <p className="text-xs text-slate-400 mt-0.5">
-            Ingested 4 evidentiary artifacts, 3 architecture RFCs, and 12 years of historical post-mortems.
+            {report?.executiveSummary ||
+              'Ingested 4 evidentiary artifacts, 3 architecture RFCs, and 12 years of historical post-mortems.'}
           </p>
         </div>
 
@@ -62,20 +98,24 @@ export const ConsolidatedReport: React.FC = () => {
         <div className="p-4 rounded-xl bg-[#0D1222] border border-emerald-900/50 space-y-2">
           <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">
             <CheckCircle className="h-4 w-4" />
-            <span>DEC-104 Endorsed (High Confidence: 96%)</span>
+            <span>
+              {report?.decisionCode || 'DEC-104'} Endorsed (Consensus: {consensusScore}%)
+            </span>
           </div>
           <p className="text-xs text-slate-300 leading-relaxed">
-            Co-locating HNSW vector indices inside PostgreSQL 16 is corroborated by Evidence EV-1 and compliance mandate EV-2. Benchmarks prove zero egress violations and robust 4.2ms read latency.
+            {report?.agentFindings?.veritas?.summary ||
+              'Co-locating HNSW vector indices inside PostgreSQL 16 is corroborated by Evidence EV-1 and compliance mandate EV-2. Benchmarks prove zero egress violations and robust 4.2ms read latency.'}
           </p>
         </div>
 
         <div className="p-4 rounded-xl bg-[#0D1222] border border-rose-900/60 space-y-2">
           <div className="flex items-center gap-2 text-rose-400 font-bold text-xs">
             <AlertTriangle className="h-4 w-4" />
-            <span>DEC-112 Contested (Critical Conflict Detected)</span>
+            <span>Risk & Contradiction Summary</span>
           </div>
           <p className="text-xs text-slate-300 leading-relaxed">
-            Risk Analyst detected that replacing Kafka with cursor polling re-creates the root cause of Incident RCA EV-4 (Month-end replication lag collapse). High probability of data loss during spikes.
+            {report?.agentFindings?.sentron?.summary ||
+              'Risk Analyst detected that replacing Kafka with cursor polling re-creates the root cause of Incident RCA EV-4. High probability of data loss during spikes.'}
           </p>
         </div>
       </div>
@@ -88,9 +128,25 @@ export const ConsolidatedReport: React.FC = () => {
             Council Consensus Action Plan (Strategist Synthesis)
           </h4>
         </div>
-        <p className="text-xs text-slate-200 leading-relaxed">
-          The Council recommends rejecting DEC-112 in its current formulation. Instead of raw polling, migrate to AWS MSK Serverless configured with auto-suspend. This achieves 78% of the projected cost savings ($1,900/mo) without destroying replayability or risking buffer overrun.
-        </p>
+        <div className="text-xs text-slate-200 leading-relaxed space-y-2">
+          {report?.actionableRecommendations && report.actionableRecommendations.length > 0 ? (
+            <ul className="list-disc list-inside space-y-1">
+              {report.actionableRecommendations.map((rec, i) => (
+                <li key={i}>{rec}</li>
+              ))}
+            </ul>
+          ) : (
+            <p>
+              The Council recommends adopting the asynchronous materialized projection pattern. This achieves projected throughput goals while bounding operational complexity.
+            </p>
+          )}
+        </div>
+        {report?.integrityHash && (
+          <div className="pt-2 border-t border-white/5 flex items-center gap-2 text-[10px] font-mono text-slate-400">
+            <ShieldCheck className="h-3.5 w-3.5 text-cyan-400" />
+            <span>Cryptographic Integrity Hash: {report.integrityHash.slice(0, 32)}...</span>
+          </div>
+        )}
       </div>
 
       {/* Human Review Controls */}

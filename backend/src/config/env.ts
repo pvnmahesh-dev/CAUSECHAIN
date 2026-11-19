@@ -16,6 +16,11 @@ export interface AppConfig {
   jwtExpiresIn: string;
   jwtIssuer: string;
   jwtAudience: string;
+  geminiApiKey?: string;
+  geminiModel: string;
+  geminiEmbeddingModel: string;
+  geminiTimeoutMs: number;
+  geminiMaxRetries: number;
 }
 
 export const MIN_JWT_SECRET_LENGTH = 32;
@@ -140,4 +145,9 @@ export const config: AppConfig = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '15m',
   jwtIssuer: process.env.JWT_ISSUER || 'causechain-auth',
   jwtAudience: process.env.JWT_AUDIENCE || 'causechain-api',
+  geminiApiKey: process.env.GEMINI_API_KEY?.trim() || undefined,
+  geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
+  geminiEmbeddingModel: process.env.GEMINI_EMBEDDING_MODEL?.trim() || 'text-embedding-004',
+  geminiTimeoutMs: parseInt(process.env.GEMINI_TIMEOUT_MS || '30000', 10),
+  geminiMaxRetries: parseInt(process.env.GEMINI_MAX_RETRIES || '3', 10),
 };

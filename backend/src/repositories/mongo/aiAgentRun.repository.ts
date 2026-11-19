@@ -19,6 +19,9 @@ export interface CreateAIAgentRunData {
   findings?: IAgentFinding[];
   synthesis_summary?: string;
   integrity_hash: string;
+  raw_report?: any;
+  model_name?: string;
+  estimated_cost_usd?: number;
 }
 
 export class AIAgentRunRepository {

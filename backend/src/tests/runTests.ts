@@ -43,6 +43,7 @@ async function runAllSuites(): Promise<boolean> {
   let decisionConcurrencySuccess = false;
   let evidenceSecuritySuccess = false;
   let advancedFeaturesSuccess = false;
+  let aiCouncilSuccess = false;
 
   // Clean slate pre-test isolation
   try {
@@ -172,6 +173,16 @@ async function runAllSuites(): Promise<boolean> {
     console.error('Advanced features suite encountered fatal error:', err);
   }
 
+  // Suite 15: AI Decision Council (Phase 4)
+  try {
+    const { runAiCouncilVerificationSuite } = await import(
+      './verifyAiCouncil'
+    );
+    aiCouncilSuccess = await runAiCouncilVerificationSuite();
+  } catch (err) {
+    console.error('AI Council verification suite encountered fatal error:', err);
+  }
+
   console.log('===============================================================');
   console.log('                   FINAL VERIFICATION SUMMARY                  ');
   console.log('===============================================================');
@@ -189,6 +200,7 @@ async function runAllSuites(): Promise<boolean> {
   console.log(`Decision Concurrency Layer (M7.2):  ${decisionConcurrencySuccess ? '✅ PASSED' : '❌ FAILED'}`);
   console.log(`Evidence Security Layer (M7.3):     ${evidenceSecuritySuccess ? '✅ PASSED' : '❌ FAILED'}`);
   console.log(`Advanced Business API Layer (P3.3): ${advancedFeaturesSuccess ? '✅ PASSED' : '❌ FAILED'}`);
+  console.log(`AI Decision Council Layer (P4):     ${aiCouncilSuccess ? '✅ PASSED' : '❌ FAILED'}`);
   console.log('===============================================================\n');
 
   return (
@@ -205,7 +217,8 @@ async function runAllSuites(): Promise<boolean> {
     decisionApiSuccess &&
     decisionConcurrencySuccess &&
     evidenceSecuritySuccess &&
-    advancedFeaturesSuccess
+    advancedFeaturesSuccess &&
+    aiCouncilSuccess
   );
 }
 
