@@ -19,7 +19,8 @@
     "test:csrf": "tsx src/tests/verifyCsrfPolicy.ts",
     "test:rate-limiter": "tsx src/tests/verifyRateLimiterTrust.ts",
     "test:ai-council": "tsx src/tests/verifyAiCouncil.ts",
-    "test:gemini-live": "tsx src/tests/verifyLiveGemini.ts"
+    "test:gemini-live": "tsx src/tests/verifyLiveGemini.ts",
+    "test:eval": "tsx src/tests/verifyLlmEvaluation.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

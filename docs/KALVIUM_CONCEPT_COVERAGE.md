@@ -1,8 +1,8 @@
 # CAUSECHAIN — Kalvium 63-Concept Evidence-Based Coverage Tracker
 
 **Platform:** CAUSECHAIN — The AI Decision Archaeologist  
-**Checkpoint:** `Phase 5.1: Live Gemini API Activation`  
-**Test Harness Baseline:** 16/16 Suites Passing | 669/669 Assertions Passed  
+**Checkpoint:** `Phase 5.2: Full-System Reliability, AI Evaluation & Regression Hardening`  
+**Test Harness Baseline:** 17/17 Suites Passing | 693/693 Assertions Passed  
 **Audit Date:** November 20, 2026  
 **Auditing Standard:** Strict Source-Code & Test Evidence Audit (Zero Speculative Claims)  
 
@@ -14,7 +14,7 @@ This definitive curriculum tracker documents the exhaustive, evidence-verified i
 
 Each concept is evaluated strictly against concrete source code, runtime behavior, and automated test assertions. Speculative claims, documentation-only completion, and conflated technologies have been audited and corrected:
 - **WebSocket/real-time** is classified as **PENDING**: SSE unidirectional streaming is implemented, but no bidirectional WebSocket (`ws://`) protocol exists.
-- **LLM eval sets** is classified as **PENDING**: Unit and schema conformance tests exist in Suite 15, but no curated golden evaluation dataset with ground-truth expected outcomes and quantitative rubrics exists.
+- **LLM eval sets** is classified as **IMPLEMENTED**: Suite 17 introduces a 20-scenario ground-truth evaluation benchmark spanning 10 architectural categories with an 8-dimension transparent deterministic scoring rubric (composite 96/100, 100% pass rate) persisted to `eval_results.json`.
 - **JS hoisting** is classified as **PARTIALLY IMPLEMENTED**: Function declaration hoisting is utilized across server and controller modules, but no dedicated hoisting test or educational demonstration exists.
 - **SSR** is classified as **PARTIALLY IMPLEMENTED**: Root layout and landing pages are Server Components; all data dashboards are client components (`'use client'`) performing client-side hydration. Dynamic per-request server-side data fetching is not utilized.
 - **Backend deployment & Frontend deployment** are classified as **PENDING**: Local containerization and production builds succeed, but no deployment to cloud hosting environments or live CDNs has been performed.
@@ -28,8 +28,8 @@ Each concept is evaluated strictly against concrete source code, runtime behavio
 | Category | Total Concepts | IMPLEMENTED | PARTIALLY IMPLEMENTED | PENDING | Strict Coverage (%) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Mandatory Concepts** | 25 | 24 | 1 | 0 | **100.0%** (96.0% full) |
-| **Optional Concepts** | 38 | 30 | 2 | 6 | **84.2%** (78.9% full) |
-| **Combined Curriculum** | **63** | **54** | **3** | **6** | **90.5%** (85.7% full) |
+| **Optional Concepts** | 38 | 31 | 2 | 5 | **86.8%** (81.6% full) |
+| **Combined Curriculum** | **63** | **55** | **3** | **5** | **92.1%** (87.3% full) |
 
 ---
 
@@ -70,7 +70,7 @@ Each concept is evaluated strictly against concrete source code, runtime behavio
 | # | Concept Name | Audited Status | Implementation Details | Actual Source Files | Test Evidence |
 | :---: | :--- | :---: | :--- | :--- | :--- |
 | **1** | **Function calling/tool use** | **IMPLEMENTED** | Multi-turn Gemini tool execution runner (`FunctionCallingRunner`), dynamic tool declarations from `CouncilToolRegistry`, caller-injected parameter scoping (stripping model-supplied IDs), and bounded loops. | [functionCallingRunner.ts](file:///c:/Users/testp/Desktop/PROJECTS/CAUSECHAIN/backend/src/services/gemini/tools/functionCallingRunner.ts)<br/>[councilTools.ts](file:///c:/Users/testp/Desktop/PROJECTS/CAUSECHAIN/backend/src/services/gemini/tools/councilTools.ts) | Suite 15 (Section 4: 7 assertions) |
-| **2** | **LLM eval sets** | **PENDING** | Programmatic schema checks and mock prompt sanitization assertions exist in Suite 15, but no dedicated evaluation benchmark dataset with curated ground-truth expected outcomes and quantitative rubrics exists. | [verifyAiCouncil.ts](file:///c:/Users/testp/Desktop/PROJECTS/CAUSECHAIN/backend/src/tests/verifyAiCouncil.ts) | Unit assertions exist, but no standalone eval dataset (honest pending status) |
+| **2** | **LLM eval sets** | **IMPLEMENTED** | Curated 20-scenario decision intelligence golden evaluation dataset (`decisionEvalDataset.ts`) spanning 10 architectural categories. Evaluated via deterministic 8-dimension rubric (`decisionEvalRunner.ts`) testing evidence grounding, factual consistency, assumption detection, risk scoring, alternative generation, uncertainty calibration, JSON validity, and injection resistance. Persisted to `eval_results.json`. | [decisionEvalDataset.ts](file:///c:/Users/testp/Desktop/PROJECTS/CAUSECHAIN/backend/src/tests/evals/decisionEvalDataset.ts)<br/>[decisionEvalRunner.ts](file:///c:/Users/testp/Desktop/PROJECTS/CAUSECHAIN/backend/src/tests/evals/decisionEvalRunner.ts)<br/>[evalTypes.ts](file:///c:/Users/testp/Desktop/PROJECTS/CAUSECHAIN/backend/src/tests/evals/evalTypes.ts)<br/>[eval_results.json](file:///c:/Users/testp/Desktop/PROJECTS/CAUSECHAIN/backend/src/tests/evals/eval_results.json) | Suite 17 (verifyLlmEvaluation.ts: 24 assertions, 100% pass rate on 20 scenarios, mean composite 96/100) |
 | **3** | **Multi-step agent** | **IMPLEMENTED** | 5-phase sequential/parallel orchestration pipeline coordinating RAG extraction, Chronos & Veritas parallel execution, Sentron risk evaluation, Athena trade-off analysis, and consensus synthesis. | [orchestrator.service.ts](file:///c:/Users/testp/Desktop/PROJECTS/CAUSECHAIN/backend/src/services/gemini/orchestrator.service.ts) | Suite 15 (Section 6: 2 assertions) |
 | **4** | **Prompt injection defenses** | **IMPLEMENTED** | `PromptSanitizer` neutralizes delimiter spoofing (`<<<END_PROMPT>>>`, `SYSTEM OVERRIDE`), wraps untrusted user data in unique nonce-delimited tags, and safely parses structured JSON from markdown fences. | [promptSanitizer.ts](file:///c:/Users/testp/Desktop/PROJECTS/CAUSECHAIN/backend/src/services/gemini/promptSanitizer.ts) | Suite 15 (Section 3: 3 assertions) |
 | **5** | **RAG embeddings/vector retrieval** | **IMPLEMENTED** | End-to-end vector RAG using PostgreSQL 16 `pgvector` extension: 768-dimensional normalized embeddings (`gemini-embedding-001`), HNSW cosine distance index, strictly scoped to `project_id`. Verified with both mock and live Gemini embedding models. | [ragPipeline.service.ts](file:///c:/Users/testp/Desktop/PROJECTS/CAUSECHAIN/backend/src/services/gemini/rag/ragPipeline.service.ts)<br/>[vectorEmbedding.repository.ts](file:///c:/Users/testp/Desktop/PROJECTS/CAUSECHAIN/backend/src/repositories/vectorEmbedding.repository.ts) | Suite 15 (Section 2: 5 assertions), Suite 16 (Section 4: 2 assertions) |
@@ -132,6 +132,7 @@ Phase 3.3.3 Approved Baseline (Suites 1–14):                     606 / 606  PA
 
 Suite 15: AI Decision Council Layer (verifyAiCouncil.ts)         36 / 36  PASSED
 Suite 16: Live Gemini API Verification (verifyLiveGemini.ts)     27 / 27  PASSED
+Suite 17: LLM Evaluation & Reliability (verifyLlmEvaluation.ts) 24 / 24  PASSED
 -------------------------------------------------------------------------------
-TOTAL TEST HARNESS (Suites 1–16):                               669 / 669  PASSED (0 Failed)
+TOTAL TEST HARNESS (Suites 1–17):                               693 / 693  PASSED (0 Failed)
 ```
