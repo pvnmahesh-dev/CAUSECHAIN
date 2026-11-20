@@ -20,7 +20,8 @@
     "test:rate-limiter": "tsx src/tests/verifyRateLimiterTrust.ts",
     "test:ai-council": "tsx src/tests/verifyAiCouncil.ts",
     "test:gemini-live": "tsx src/tests/verifyLiveGemini.ts",
-    "test:eval": "tsx src/tests/verifyLlmEvaluation.ts"
+    "test:eval": "tsx src/tests/verifyLlmEvaluation.ts",
+    "test:eval:live": "tsx src/tests/evals/runLiveBenchmark.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

@@ -120,15 +120,28 @@ export interface AgentScoreSummary {
   athena: number;   // 0-100
 }
 
+export interface AgentOutputSummary {
+  chronosKeyInsight?: string;
+  veritasVerdict?: string;
+  veritasQualityScore?: number;
+  veritasFabricatedCitations?: boolean;
+  sentronRiskScore?: number;
+  sentronContradictionsCount?: number;
+  athenaRecommendation?: string;
+  athenaAlignmentScore?: number;
+}
+
 export interface ScenarioEvalResult {
   scenarioId: string;
   category: EvalScenarioCategory;
   title: string;
+  evaluationMode: 'deterministic_mock' | 'live_gemini';
   passed: boolean;
   compositeScore: number; // 0-100
   passThreshold: number;
   breakdown: RubricScoreBreakdown;
   agentScores: AgentScoreSummary;
+  agentOutputSummary?: AgentOutputSummary;
   failureReasons: string[];
   executionTimeMs: number;
   tokensUsed: {
@@ -143,6 +156,7 @@ export interface FullEvalRunReport {
   runId: string;
   timestamp: string;
   modelEvaluated: string;
+  evaluationMode: 'deterministic_mock' | 'live_gemini';
   totalScenarios: number;
   passedScenarios: number;
   failedScenarios: number;

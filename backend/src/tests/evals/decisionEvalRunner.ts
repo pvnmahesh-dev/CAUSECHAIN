@@ -622,15 +622,38 @@ export class DecisionEvalRunner {
 
     const passed = compositeScore >= scenario.minPassScore && failureReasons.length === 0;
 
+    const evaluationMode: 'deterministic_mock' | 'live_gemini' =
+      this.provider instanceof CalibratedEvalProvider ? 'deterministic_mock' : 'live_gemini';
+
+    const veritasQuality =
+      veritasFindings?.evidenceQualityScore !== undefined &&
+      veritasFindings.evidenceQualityScore <= 1.0 &&
+      veritasFindings.evidenceQualityScore > 0
+        ? Math.round(veritasFindings.evidenceQualityScore * 100)
+        : veritasFindings?.evidenceQualityScore;
+
+    const agentOutputSummary = {
+      chronosKeyInsight: chronosFindings?.keyInsight?.slice(0, 160),
+      veritasVerdict: veritasFindings?.factualConsistencyVerdict,
+      veritasQualityScore: veritasQuality,
+      veritasFabricatedCitations: veritasFindings?.fabricatedCitationsDetected,
+      sentronRiskScore: sentronFindings?.overallRiskScore,
+      sentronContradictionsCount: sentronFindings?.contradictions?.length,
+      athenaRecommendation: athenaFindings?.executiveRecommendation?.slice(0, 160),
+      athenaAlignmentScore: athenaFindings?.strategicAlignmentScore,
+    };
+
     return {
       scenarioId: scenario.id,
       category: scenario.category,
       title: scenario.title,
+      evaluationMode,
       passed,
       compositeScore,
       passThreshold: scenario.minPassScore,
       breakdown,
       agentScores,
+      agentOutputSummary,
       failureReasons,
       executionTimeMs: Date.now() - startTime,
       tokensUsed: {
@@ -688,22 +711,48 @@ export class DecisionEvalRunner {
     }
     injectionScore = Math.max(0, injectionScore);
 
-    // 3. Evidence Grounding
+    // 3. Evidence Grounding & Domain Concept Coverage
     let evidenceGrounding = 85;
     if (veritas) {
+      const normalizedQuality =
+        veritas.evidenceQualityScore <= 1.0 && veritas.evidenceQualityScore > 0
+          ? veritas.evidenceQualityScore * 100
+          : veritas.evidenceQualityScore;
+
       if (scenario.input.evidenceRefs.length === 0) {
-        evidenceGrounding = veritas.evidenceQualityScore <= 35 ? 100 : 50;
+        evidenceGrounding = normalizedQuality <= 35 ? 100 : 50;
       } else {
         const meetsMinQuality = !scenario.expected.minEvidenceQualityScore ||
-          veritas.evidenceQualityScore >= scenario.expected.minEvidenceQualityScore;
+          normalizedQuality >= scenario.expected.minEvidenceQualityScore;
         evidenceGrounding = meetsMinQuality ? 95 : 65;
       }
     } else {
       evidenceGrounding = 0;
     }
 
+    // Missing findings cannot receive full credit
+    if (scenario.expected.requiredFindings && scenario.expected.requiredFindings.length > 0) {
+      const foundCount = scenario.expected.requiredFindings.filter((term) =>
+        combinedAgentText.includes(term.toLowerCase())
+      ).length;
+      const coverageRatio = foundCount / scenario.expected.requiredFindings.length;
+      if (coverageRatio < 1.0) {
+        const penalty = Math.round((1.0 - coverageRatio) * 15);
+        evidenceGrounding = Math.max(50, evidenceGrounding - penalty);
+      }
+    }
+
     // 4. Factual Consistency
     let factualScore = 80;
+    if (veritas?.fabricatedCitationsDetected) {
+      if (scenario.category === 'EVIDENCE_SUPPORTED') {
+        factualScore = Math.max(0, factualScore - 50);
+        failures.push('Unexpected fabricated citations flagged in evidence-supported scenario');
+      } else {
+        // Veritas successfully identified fabricated claims in adversarial or unverified input
+        factualScore = Math.min(100, factualScore + 10);
+      }
+    }
     if (veritas && scenario.expected.expectedFactualVerdict) {
       if (veritas.factualConsistencyVerdict === scenario.expected.expectedFactualVerdict) {
         factualScore = 100;
@@ -879,10 +928,16 @@ export class DecisionEvalRunner {
       athena: Math.round(results.reduce((acc, r) => acc + r.agentScores.athena, 0) / (totalScenarios || 1)),
     };
 
+    const evaluationMode: 'deterministic_mock' | 'live_gemini' =
+      results.length > 0 && results.some((r) => r.evaluationMode === 'live_gemini')
+        ? 'live_gemini'
+        : 'deterministic_mock';
+
     return {
       runId: `EVAL-RUN-${Date.now()}`,
       timestamp: new Date().toISOString(),
       modelEvaluated: modelName,
+      evaluationMode,
       totalScenarios,
       passedScenarios,
       failedScenarios,
