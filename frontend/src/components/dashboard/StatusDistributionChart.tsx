@@ -5,54 +5,62 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { DEMO_ANALYTICS } from '@/data/mockData';
 
 export const StatusDistributionChart: React.FC = () => {
-  const data = DEMO_ANALYTICS.decisionsByStatus;
+  const data = DEMO_ANALYTICS.decisionsByStatus.map((item) => {
+    let color = '#F59E0B';
+    if (item.name.toLowerCase().includes('approved')) color = '#10B981';
+    else if (item.name.toLowerCase().includes('contested')) color = '#F43F5E';
+    else if (item.name.toLowerCase().includes('draft')) color = '#3B82F6';
+    return { ...item, color };
+  });
 
   return (
-    <div className="rounded-2xl border border-[#273249] bg-[#11182A] p-5 shadow-lg shadow-black/40 flex flex-col justify-between">
-      <div className="pb-3 border-b border-[#273249]/80">
-        <h3 className="text-base font-bold text-slate-100 tracking-tight">Status Distribution</h3>
-        <p className="text-xs text-slate-400 mt-0.5">Current state across all architectural decisions.</p>
+    <div className="rounded-[4px] border border-[#262F3E] bg-[#131720] p-4 shadow-sm flex flex-col justify-between font-mono text-xs">
+      <div className="pb-2.5 border-b border-[#262F3E]">
+        <h3 className="text-xs font-bold text-slate-100 uppercase tracking-wider">
+          Empirical Status Spectrum
+        </h3>
+        <p className="text-[10px] text-slate-400 mt-0.5">Distribution across decision validation lifecycle.</p>
       </div>
 
-      <div className="h-52 w-full my-2">
+      <div className="h-48 w-full my-1">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
               data={data}
-              innerRadius={55}
-              outerRadius={80}
-              paddingAngle={4}
+              innerRadius={50}
+              outerRadius={72}
+              paddingAngle={3}
               dataKey="value"
             >
               {data.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} stroke="#0D1222" strokeWidth={2} />
+                <Cell key={`cell-${index}`} fill={entry.color} stroke="#11151D" strokeWidth={2} />
               ))}
             </Pie>
             <Tooltip
               contentStyle={{
-                backgroundColor: '#0D1222',
-                borderColor: '#273249',
-                borderRadius: '0.75rem',
-                fontSize: '12px',
+                backgroundColor: '#11151D',
+                borderColor: '#262F3E',
+                borderRadius: '3px',
+                fontSize: '11px',
                 color: '#F8FAFC',
+                fontFamily: 'monospace',
               }}
             />
           </PieChart>
         </ResponsiveContainer>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#273249]/60">
+      <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-[#262F3E]">
         {data.map((item) => (
-          <div key={item.name} className="flex items-center justify-between text-xs p-1.5 rounded-lg bg-[#0D1222]/80">
+          <div key={item.name} className="flex items-center justify-between text-[11px] p-1.5 rounded-[2px] bg-[#161B26]">
             <span className="flex items-center gap-1.5 text-slate-300">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
+              <span className="h-2 w-2 rounded-[1px]" style={{ backgroundColor: item.color }} />
               {item.name}
             </span>
-            <span className="font-mono font-bold text-slate-200">{item.value}</span>
+            <span className="font-bold text-slate-100">{item.value}</span>
           </div>
         ))}
       </div>
     </div>
   );
 };
-

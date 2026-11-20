@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CAUSECHAIN – The AI Decision Archaeologist",
+  title: "CAUSECHAIN — Forensic Decision Intelligence",
   description: "Every decision has a reason. Every reason has evidence. Every consequence has a history.",
 };
 
@@ -28,7 +28,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
     >
-      <body className="min-h-full flex flex-col bg-zinc-950 text-zinc-100 font-sans">
+      <body className="min-h-full flex flex-col bg-[#0B0E14] text-slate-100 font-sans">
         <AuthProvider>
           {children}
         </AuthProvider>

@@ -81,42 +81,47 @@ export default function AnalyticsPage() {
 
   return (
     <AppLayout>
-      <div className="space-y-6">
+      <div className="space-y-5 font-mono">
         {isLive ? (
-          <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 text-xs shadow-sm font-mono">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span><strong>LIVE TELEMETRY:</strong> Aggregating live decision metrics from PostgreSQL and evidence from MongoDB.</span>
+          <div className="flex items-center gap-2.5 p-3 rounded-[2px] bg-emerald-950/20 border border-emerald-500/30 text-emerald-300 text-xs font-mono">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span><strong>LIVE TELEMETRY:</strong> Aggregating live decision metrics from PostgreSQL and evidence specimens from MongoDB.</span>
           </div>
         ) : (
           <DemoDataBanner message="Sample Analytical Dataset: Live API offline or unauthenticated. Displaying reference analytical projections." />
         )}
 
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-cyan-950/60 border border-cyan-800/60 flex items-center justify-center text-cyan-400">
-                <BarChart3 className="h-4 w-4" />
-              </div>
-              <h1 className="text-2xl font-extrabold text-white tracking-tight">
-                Architectural Analytics
-              </h1>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[2px] bg-[#12161F] border border-[#1E2638]">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-[2px] bg-[#161C28] border border-[#1E2638] text-amber-400 flex items-center justify-center shrink-0">
+              <BarChart3 className="h-5 w-5" />
             </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Quantitative insights into decision velocity, evidence coverage, risk concentration, and review turnaround times.
-            </p>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-bold text-white tracking-tight uppercase">
+                  Causal Analytics
+                </h1>
+                <span className="text-[10px] font-mono font-bold text-amber-400 border border-amber-500/30 px-1.5 py-0.5 rounded-[2px] bg-amber-950/20">
+                  PORTFOLIO TELEMETRY
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 font-mono">
+                Quantitative Inquest Insights: Decision Velocity, Evidence Coverage &amp; Axiomatic Drift
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-2.5">
             <select
               value={timeRange}
               onChange={(e) => setTimeRange(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-[#11182A] border border-[#273249] text-xs text-slate-200 focus:outline-none focus:border-cyan-400 font-mono"
+              className="px-2.5 py-1.5 rounded-[2px] bg-[#0E1118] border border-[#1E2638] text-xs text-slate-200 focus:outline-none focus:border-amber-400 font-mono"
             >
-              <option value="1m">Last Month</option>
-              <option value="3m">Last Quarter</option>
-              <option value="6m">Last 6 Months</option>
-              <option value="1y">Last Year</option>
+              <option value="1m">LAST MONTH</option>
+              <option value="3m">LAST QUARTER</option>
+              <option value="6m">LAST 6 MONTHS</option>
+              <option value="1y">LAST YEAR</option>
             </select>
 
             <Button
@@ -125,27 +130,27 @@ export default function AnalyticsPage() {
               icon={<Download className="h-3.5 w-3.5" />}
               onClick={() => handleExport('csv')}
             >
-              Export CSV
+              EXPORT CSV
             </Button>
             <Button
-              variant="cyan"
+              variant="primary"
               size="sm"
               icon={<Download className="h-3.5 w-3.5" />}
               onClick={() => handleExport('pdf')}
             >
-              Export PDF
+              EXPORT PDF
             </Button>
           </div>
         </div>
 
         {exportNotice && (
-          <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/60 text-emerald-300 font-mono text-xs">
-            {exportNotice}
+          <div className="p-3 rounded-[2px] bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 font-mono text-xs">
+            [ EXPORT ]: {exportNotice}
           </div>
         )}
 
         {/* Metric Cards Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <MetricCard
             title="Total Decision Portfolio"
             value={decStats.total.toString()}
@@ -153,7 +158,7 @@ export default function AnalyticsPage() {
             changeType="positive"
             subtitle={`${evStats.coveragePct}% with empirical proof`}
             icon={<TrendingUp className="h-4 w-4" />}
-            accentColor="violet"
+            accentColor="amber"
           />
           <MetricCard
             title="Review Turnaround"
@@ -162,7 +167,7 @@ export default function AnalyticsPage() {
             changeType="positive"
             subtitle="Median council turnaround"
             icon={<Clock className="h-4 w-4" />}
-            accentColor="cyan"
+            accentColor="emerald"
           />
           <MetricCard
             title="Average Risk Rating"
@@ -180,12 +185,12 @@ export default function AnalyticsPage() {
             changeType="neutral"
             subtitle="Automated monitor alerts"
             icon={<AlertTriangle className="h-4 w-4" />}
-            accentColor="amber"
+            accentColor="rose"
           />
         </div>
 
         {/* Trend & Status Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2">
             <DecisionActivityTimeline />
           </div>
@@ -195,7 +200,7 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Category & Risk Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <CategoryBarChart />
           <RiskDistributionChart />
         </div>

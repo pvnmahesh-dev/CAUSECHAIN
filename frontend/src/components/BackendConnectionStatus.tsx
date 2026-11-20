@@ -54,55 +54,55 @@ export default function BackendConnectionStatus() {
   }, []);
 
   return (
-    <div className="w-full max-w-xl mx-auto rounded-2xl border border-[#273249] bg-[#11182A] p-6 shadow-xl backdrop-blur">
-      <div className="flex items-center justify-between mb-4 pb-2 border-b border-[#273249]/60">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 font-mono">
-          System Connectivity
+    <div className="w-full max-w-xl mx-auto rounded-[2px] border border-[#262F3E] bg-[#131720] p-4 font-mono">
+      <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#262F3E]">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+          [ BACKEND TELEMETRY // HEARTBEAT ]
         </h2>
         <button
           onClick={checkConnection}
           disabled={status === 'loading'}
-          className="text-xs px-3 py-1.5 rounded-xl bg-[#0D1222] hover:bg-[#172036] border border-[#273249] disabled:opacity-50 text-slate-200 transition-colors font-mono"
+          className="text-[11px] px-2.5 py-1 rounded-[2px] bg-[#0D0F14] hover:bg-[#161B26] border border-[#262F3E] hover:border-amber-400 disabled:opacity-50 text-slate-300 hover:text-amber-300 transition-colors font-mono"
         >
-          {status === 'loading' ? 'Checking...' : 'Re-check'}
+          {status === 'loading' ? '[ PINGING... ]' : '[ RE-PROBE ]'}
         </button>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-3">
         {status === 'loading' && (
-          <div className="flex items-center space-x-3 p-4 rounded-xl bg-[#0D1222] border border-[#273249]">
-            <span className="relative flex h-3 w-3">
+          <div className="flex items-center space-x-3 p-3 rounded-[2px] bg-[#0D0F14] border border-[#262F3E]">
+            <span className="relative flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400"></span>
             </span>
             <div className="flex-1 text-left">
-              <p className="text-sm font-medium text-amber-300">Checking Connectivity...</p>
-              <p className="text-xs text-slate-400">Connecting to Express backend API (/api/health)...</p>
+              <p className="text-xs font-bold text-amber-300">[ INGESTION BAY POLLING... ]</p>
+              <p className="text-[11px] text-slate-400 font-sans">Connecting to Express API gateway (/api/health)...</p>
             </div>
           </div>
         )}
 
         {status === 'connected' && (
-          <div className="p-4 rounded-xl bg-emerald-950/30 border border-emerald-800/50 space-y-3 text-left">
+          <div className="p-3.5 rounded-[2px] bg-[#0D0F14] border border-emerald-900/60 space-y-2.5 text-left">
             <div className="flex items-center space-x-3">
-              <span className="relative flex h-3 w-3">
+              <span className="relative flex h-2.5 w-2.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
               </span>
               <div>
-                <p className="text-sm font-semibold text-emerald-300">Backend Operational</p>
-                <p className="text-xs text-emerald-400/80">
-                  Service: <span className="font-mono">{data?.service}</span> (env: {data?.environment})
+                <p className="text-xs font-bold text-emerald-400">[ BACKEND ENGINE OPERATIONAL ]</p>
+                <p className="text-[11px] text-slate-400">
+                  Service: <span className="text-emerald-300 font-mono">{data?.service}</span> (env: {data?.environment})
                 </p>
               </div>
             </div>
             {data && (
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-emerald-900/50 text-xs font-mono text-slate-400">
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#262F3E] text-[10px] font-mono text-slate-400">
                 <div>
-                  <span className="text-slate-500">Uptime:</span> {data.uptime}s
+                  <span className="text-slate-500 uppercase">Uptime:</span> {data.uptime}s
                 </div>
                 <div>
-                  <span className="text-slate-500">Checked:</span> {new Date(data.timestamp).toLocaleTimeString()}
+                  <span className="text-slate-500 uppercase">Probed:</span> {new Date(data.timestamp).toLocaleTimeString()}
                 </div>
               </div>
             )}
@@ -110,12 +110,12 @@ export default function BackendConnectionStatus() {
         )}
 
         {status === 'unavailable' && (
-          <div className="p-4 rounded-xl bg-rose-950/30 border border-rose-800/50 space-y-2 text-left">
+          <div className="p-3.5 rounded-[2px] bg-[#0D0F14] border border-rose-900/60 space-y-2 text-left">
             <div className="flex items-center space-x-3">
-              <span className="h-3 w-3 rounded-full bg-rose-500"></span>
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-500"></span>
               <div>
-                <p className="text-sm font-semibold text-rose-300">Backend Unavailable</p>
-                <p className="text-xs text-rose-400/80">
+                <p className="text-xs font-bold text-rose-400">[ GATEWAY DISCONNECTED ]</p>
+                <p className="text-[11px] text-rose-300/80">
                   {errorMessage || 'Failed to connect to /api/health'}
                 </p>
               </div>

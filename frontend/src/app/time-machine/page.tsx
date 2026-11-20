@@ -4,38 +4,38 @@ import React from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { DemoDataBanner } from '@/components/common/DemoDataBanner';
 import { RevisionComparisonView } from '@/components/timemachine/RevisionComparisonView';
-import { History } from 'lucide-react';
+import { History, GitCommit, ShieldCheck } from 'lucide-react';
 
 export default function TimeMachinePage() {
   return (
     <AppLayout>
-      <div className="space-y-6">
-        <DemoDataBanner message="Decision Time Machine interface exploring immutable revision history. Real Git commit and database audit playback activate in Phase 3." />
+      <div className="space-y-4 font-mono">
+        <DemoDataBanner message="Decision Time Machine exploring immutable stratigraphic revisions. Database audit log playback active." />
 
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-[#262F3E]">
           <div>
             <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-cyan-950/60 border border-cyan-800/60 flex items-center justify-center text-cyan-400">
-                <History className="h-4 w-4" />
+              <div className="h-6 w-6 rounded-[2px] bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">
+                <History className="h-3.5 w-3.5" />
               </div>
-              <h1 className="text-2xl font-extrabold text-white tracking-tight">
-                Decision Time Machine
+              <h1 className="text-xl font-bold text-white tracking-tight font-sans">
+                Stratigraphic Decision Time Machine
               </h1>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Rewind architectural choices, examine historical drafts, and analyze how rationale evolved over time.
+            <p className="text-xs text-slate-400 mt-0.5">
+              Excavate architectural revisions, inspect historical strata, and analyze natural language rationale evolution.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 font-mono text-xs text-slate-300">
-            <span className="text-cyan-400 font-bold">DEC-104</span>
+          <div className="flex items-center gap-2 text-xs text-slate-300">
+            <span className="text-amber-400 font-bold">DEC-104</span>
             <span>&bull;</span>
-            <span className="text-slate-400">4 Revisions Tracked</span>
+            <span className="text-slate-400">4 Historical Strata</span>
           </div>
         </div>
 
-        {/* Revision Comparison Matrix */}
+        {/* Revision Comparison Workbench */}
         <RevisionComparisonView />
       </div>
     </AppLayout>

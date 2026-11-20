@@ -117,84 +117,96 @@ export const ScenarioComparisonMatrix: React.FC = () => {
   const getRecommendationBadge = (level: ScenarioAlternative['recommendationLevel']) => {
     switch (level) {
       case 'recommended':
-        return <Badge variant="success" dot>Recommended</Badge>;
+        return <Badge variant="success" dot>[ RECOMMENDED ]</Badge>;
       case 'viable':
-        return <Badge variant="cyan" dot>Viable Alternative</Badge>;
+        return <Badge variant="ochre" dot>[ VIABLE BRANCH ]</Badge>;
       case 'discouraged':
-        return <Badge variant="danger" dot>Discouraged</Badge>;
+        return <Badge variant="danger" dot>[ DISCOURAGED ]</Badge>;
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 font-mono">
       {/* Top Selector & Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-[#273249] bg-[#11182A]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[2px] border border-[#262F3E] bg-[#131720]">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="font-mono text-xs uppercase text-cyan-400 font-bold">
-              Active Baseline Decision: DEC-104
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="font-mono text-xs uppercase text-amber-400 font-bold">
+              [ BASELINE ADR: DEC-104 // VECTOR STORE TOPOLOGY ]
             </span>
             {isLiveSource ? (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-950/60 border border-emerald-800/60 text-emerald-400">
-                Live PostgreSQL Scenarios
+              <span className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-mono bg-emerald-950/60 border border-emerald-800/60 text-emerald-400 font-bold">
+                [ LIVE POSTGRESQL SCENARIOS ]
               </span>
             ) : (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-950/60 border border-amber-800/60 text-amber-400">
-                Sample Scenario Dataset
+              <span className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-mono bg-amber-950/60 border border-amber-800/60 text-amber-400 font-bold">
+                [ ARCHIVAL SPECIMEN SET ]
               </span>
             )}
           </div>
-          <h3 className="text-base font-bold text-slate-100 tracking-tight">
-            Scenario Counterfactual Sandbox
+          <h3 className="text-sm font-bold text-white tracking-wider uppercase">
+            Counterfactual Branching Matrix
           </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Simulate alternative architectural paths, projected trade-offs, and compliance blast radius.
+          <p className="text-[11px] text-slate-400 mt-0.5 font-sans">
+            Simulate alternative architectural trajectories, projected cost delta, and downstream blast radius.
           </p>
         </div>
         <Button
-          variant="cyan"
+          variant="primary"
           size="sm"
-          icon={<Plus className="h-4 w-4" />}
+          icon={<Plus className="h-3.5 w-3.5" />}
           onClick={() => setIsModalOpen(true)}
         >
-          Branch New Scenario
+          BRANCH NEW SCENARIO
         </Button>
       </div>
 
+      {/* Branching Tree Visualizer Strip */}
+      <div className="p-3 rounded-[2px] border border-[#262F3E] bg-[#0D0F14] text-[11px] text-slate-400 flex items-center justify-between overflow-x-auto">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-amber-400 font-bold">[ ROOT: DEC-104 ]</span>
+          <span className="text-slate-600">──────┬──────</span>
+          <span className="text-slate-300 font-bold">[ {scenarios.length} HYPOTHETICAL FORKS ]</span>
+        </div>
+        <span className="text-[10px] text-slate-500 uppercase shrink-0">
+          [ DIVERGENCE DEPTH: LEVEL 01 // ORTHOGONAL FORK ]
+        </span>
+      </div>
+
       {/* Scenario Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {scenarios.map((sc) => {
           const isSelected = sc.id === selectedScenarioId;
           return (
             <div
               key={sc.id}
               onClick={() => setSelectedScenarioId(sc.id)}
-              className={`p-5 rounded-2xl border transition-all duration-200 cursor-pointer flex flex-col justify-between ${
+              className={`p-4 rounded-[2px] border transition-colors cursor-pointer flex flex-col justify-between ${
                 isSelected
-                  ? 'border-cyan-400 bg-[#172036] shadow-xl shadow-cyan-950/20'
-                  : 'border-[#273249] bg-[#11182A] hover:border-slate-500'
+                  ? 'border-amber-400 bg-[#181F2B]'
+                  : 'border-[#262F3E] bg-[#131720] hover:border-[#3E4C63] hover:bg-[#161B26]'
               }`}
             >
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
-                  <h4 className="text-sm font-bold text-white tracking-tight leading-snug">
+                  <h4 className="text-xs font-bold text-white font-sans">
                     {sc.name}
                   </h4>
                   {getRecommendationBadge(sc.recommendationLevel)}
                 </div>
 
-                <p className="text-xs text-slate-300 leading-relaxed line-clamp-3">
+                <p className="text-[11px] text-slate-300 leading-relaxed font-sans line-clamp-3">
                   {sc.description}
                 </p>
 
-                <div className="p-2.5 rounded-lg bg-[#0D1222] border border-[#273249] text-[11px] font-mono text-cyan-300">
-                  Divergence: {sc.divergencePoint}
+                <div className="p-2 rounded-[2px] bg-[#0D0F14] border border-[#262F3E] text-[10px] font-mono text-amber-300">
+                  <span className="text-slate-500 uppercase">[ DIVERGENCE ]:</span> {sc.divergencePoint}
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-[#273249]/60 mt-4 flex items-center justify-between text-xs font-mono">
-                <span className="text-slate-400">Impact Score:</span>
-                <span className="font-bold text-slate-100">{sc.impactScore} / 100</span>
+              <div className="pt-3 border-t border-[#262F3E] mt-3 flex items-center justify-between text-[11px] font-mono">
+                <span className="text-slate-500 uppercase">IMPACT QUOTIENT:</span>
+                <span className="font-bold text-amber-400">{sc.impactScore} / 100</span>
               </div>
             </div>
           );
@@ -202,18 +214,18 @@ export const ScenarioComparisonMatrix: React.FC = () => {
       </div>
 
       {/* Detailed Side-by-Side Analysis of Selected Scenario */}
-      <div className="rounded-2xl border border-[#273249] bg-[#11182A] p-6 shadow-xl space-y-5">
-        <div className="flex items-center justify-between pb-4 border-b border-[#273249]">
+      <div className="rounded-[2px] border border-[#262F3E] bg-[#131720] p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#262F3E] gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-cyan-950 border border-cyan-800/60 flex items-center justify-center text-cyan-400">
+            <div className="h-8 w-8 rounded-[2px] bg-[#161B26] border border-[#262F3E] flex items-center justify-center text-amber-400 shrink-0">
               <GitFork className="h-4 w-4" />
             </div>
             <div>
-              <h4 className="text-base font-bold text-white tracking-tight">
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider">
                 {activeScenario.name}
               </h4>
-              <span className="text-xs text-slate-400 font-mono">
-                Projected Cost Variance: {activeScenario.estimatedCostChange}
+              <span className="text-[11px] text-amber-400 font-mono font-bold">
+                [ COST DELTA: {activeScenario.estimatedCostChange} ]
               </span>
             </div>
           </div>
@@ -221,20 +233,20 @@ export const ScenarioComparisonMatrix: React.FC = () => {
         </div>
 
         {/* Risk Assessment */}
-        <div className="p-4 rounded-xl bg-[#0D1222] border border-[#273249] space-y-1.5 text-xs">
-          <span className="text-slate-400 font-mono text-[10px] uppercase font-bold">
-            Simulated Risk Profile
+        <div className="p-3.5 rounded-[2px] bg-[#0D0F14] border border-[#262F3E] space-y-1 text-xs">
+          <span className="text-slate-500 font-mono text-[10px] uppercase font-bold">
+            [ SIMULATED RISK ASSESSMENT &amp; SYSTEM FRICTION ]
           </span>
-          <p className="text-slate-200 leading-relaxed">{activeScenario.riskAssessment}</p>
+          <p className="text-slate-200 leading-relaxed font-sans">{activeScenario.riskAssessment}</p>
         </div>
 
         {/* Pros & Cons Matrix */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div className="p-4 rounded-xl bg-emerald-950/20 border border-emerald-900/50 space-y-2">
-            <span className="font-mono text-emerald-400 font-bold uppercase text-[11px]">
-              Strategic Advantages
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div className="p-3.5 rounded-[2px] bg-[#0D0F14] border border-emerald-900/60 space-y-2">
+            <span className="font-mono text-emerald-400 font-bold uppercase text-[10px]">
+              [ STRATEGIC ADVANTAGES ]
             </span>
-            <ul className="space-y-1 text-slate-200">
+            <ul className="space-y-1.5 text-slate-300 font-sans text-xs">
               {activeScenario.pros.map((p, idx) => (
                 <li key={idx} className="flex items-start gap-2">
                   <CheckCircle className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
@@ -244,11 +256,11 @@ export const ScenarioComparisonMatrix: React.FC = () => {
             </ul>
           </div>
 
-          <div className="p-4 rounded-xl bg-rose-950/20 border border-rose-900/50 space-y-2">
-            <span className="font-mono text-rose-400 font-bold uppercase text-[11px]">
-              Trade-Offs & Dependencies
+          <div className="p-3.5 rounded-[2px] bg-[#0D0F14] border border-rose-900/60 space-y-2">
+            <span className="font-mono text-rose-400 font-bold uppercase text-[10px]">
+              [ TRADE-OFFS &amp; INQUEST CAVEATS ]
             </span>
-            <ul className="space-y-1 text-slate-200">
+            <ul className="space-y-1.5 text-slate-300 font-sans text-xs">
               {activeScenario.cons.map((c, idx) => (
                 <li key={idx} className="flex items-start gap-2">
                   <XCircle className="h-3.5 w-3.5 text-rose-400 shrink-0 mt-0.5" />
@@ -264,24 +276,24 @@ export const ScenarioComparisonMatrix: React.FC = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="Branch New Counterfactual Scenario"
+        title="BRANCH NEW COUNTERFACTUAL SCENARIO"
         description="Fork DEC-104 into an exploratory branch to evaluate architectural alternatives."
         maxWidth="lg"
         footer={
           <>
             <Button variant="ghost" onClick={() => setIsModalOpen(false)}>
-              Cancel
+              CANCEL
             </Button>
-            <Button variant="cyan" onClick={handleCreateScenario} disabled={!newScenarioName.trim()}>
-              Simulate Scenario
+            <Button variant="primary" onClick={handleCreateScenario} disabled={!newScenarioName.trim() || isSubmitting}>
+              {isSubmitting ? 'BRANCHING...' : 'SIMULATE FORK'}
             </Button>
           </>
         }
       >
-        <form onSubmit={handleCreateScenario} className="space-y-4 text-xs">
+        <form onSubmit={handleCreateScenario} className="space-y-3 text-xs font-mono">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
-              Scenario Branch Name
+            <label className="block text-[11px] font-bold text-slate-300 mb-1 uppercase">
+              [ SCENARIO BRANCH IDENTIFIER ]
             </label>
             <input
               type="text"
@@ -289,31 +301,31 @@ export const ScenarioComparisonMatrix: React.FC = () => {
               value={newScenarioName}
               onChange={(e) => setNewScenarioName(e.target.value)}
               placeholder="e.g. Serverless ClickHouse Vector Indexing"
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400"
+              className="w-full px-3 py-2 rounded-[2px] bg-[#0D0F14] border border-[#262F3E] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
-              Architectural Description
+            <label className="block text-[11px] font-bold text-slate-300 mb-1 uppercase">
+              [ ARCHITECTURAL DIVERGENCE SPECIFICATION ]
             </label>
             <textarea
               rows={3}
               value={newScenarioDesc}
               onChange={(e) => setNewScenarioDesc(e.target.value)}
               placeholder="Describe the counterfactual topology and divergence point."
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400 resize-none"
+              className="w-full px-3 py-2 rounded-[2px] bg-[#0D0F14] border border-[#262F3E] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono resize-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
-              Estimated Annual Cost Variance
+            <label className="block text-[11px] font-bold text-slate-300 mb-1 uppercase">
+              [ PROJECTED ANNUAL COST VARIANCE ]
             </label>
             <input
               type="text"
               value={newScenarioCost}
               onChange={(e) => setNewScenarioCost(e.target.value)}
               placeholder="e.g. -$80,000 / year"
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400"
+              className="w-full px-3 py-2 rounded-[2px] bg-[#0D0F14] border border-[#262F3E] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
             />
           </div>
         </form>

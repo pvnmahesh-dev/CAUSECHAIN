@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
 import { Decision, DecisionCategory, DecisionPriority } from '@/types';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, FileText, HelpCircle, ShieldAlert } from 'lucide-react';
 
 interface CreateDecisionModalProps {
   isOpen: boolean;
@@ -51,10 +51,10 @@ export const CreateDecisionModal: React.FC<CreateDecisionModalProps> = ({
       owner: {
         name: 'Alex Rivera',
         avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100',
-        role: 'Systems Architect',
+        role: 'Lead Architect',
       },
       projectId: 'proj-1',
-      projectName: 'Core Ledger Vector Migration',
+      projectName: 'Payment Kernel v2.4',
       createdAt: new Date().toISOString().split('T')[0],
       updatedAt: new Date().toISOString().split('T')[0],
       reasoning,
@@ -64,9 +64,9 @@ export const CreateDecisionModal: React.FC<CreateDecisionModalProps> = ({
         ? [
             {
               name: alternativeName,
-              pros: ['Initial alternative option'],
-              cons: ['Higher cost or operational overhead'],
-              rejectionReason: alternativeReason || 'Suboptimal architectural fit',
+              pros: ['Initial candidate evaluated'],
+              cons: ['Higher operational complexity or latency overhead'],
+              rejectionReason: alternativeReason || 'Suboptimal performance or compliance fit',
             },
           ]
         : [],
@@ -74,8 +74,8 @@ export const CreateDecisionModal: React.FC<CreateDecisionModalProps> = ({
       riskScore: priority === 'critical' ? 65 : priority === 'high' ? 40 : 20,
       reviewers: [
         {
-          name: 'Sarah Chen',
-          avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100',
+          name: 'Marcus Vance',
+          avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100',
           status: 'pending',
         },
       ],
@@ -84,6 +84,7 @@ export const CreateDecisionModal: React.FC<CreateDecisionModalProps> = ({
 
     onCreated(newDec);
     onClose();
+
     // Reset form
     setTitle('');
     setDescription('');
@@ -98,130 +99,138 @@ export const CreateDecisionModal: React.FC<CreateDecisionModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Create Architectural Decision Record"
-      description="Record rationale, assumptions, alternatives and evidence requirements before production commit."
+      title="Draft Architectural Decision Record"
+      description="Register a new architectural hypothesis, formal rationale, and active assumptions into the immutable docket."
       maxWidth="2xl"
       footer={
-        <>
-          <Button variant="ghost" onClick={onClose} type="button">
+        <div className="flex items-center justify-end gap-2.5 font-mono text-xs">
+          <Button variant="outline" size="sm" onClick={onClose} type="button">
             Cancel
           </Button>
           <Button
-            variant="cyan"
+            variant="ochre"
+            size="sm"
             onClick={handleSubmit}
             disabled={!title.trim() || !reasoning.trim()}
-            type="submit"
           >
-            Submit for Council Review
+            Commit Draft to Docket
           </Button>
-        </>
+        </div>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <form onSubmit={handleSubmit} className="space-y-4 font-mono text-xs">
         {/* Title */}
         <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1">
-            Decision Title <span className="text-rose-400">*</span>
+          <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
+            Decision Title <span className="text-amber-400">*</span>
           </label>
           <input
             type="text"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Migrate Session Invalidation from DB Polling to Redis Bloom Filter"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition-colors"
+            placeholder="e.g. Migrate Distributed Lock Mechanism from Zookeeper to Redis Redlock"
+            className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-400 text-xs"
           />
         </div>
 
-        {/* Category & Priority */}
+        {/* Category & Priority Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Category</label>
+            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
+              Architectural Domain
+            </label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as DecisionCategory)}
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 focus:outline-none focus:border-cyan-400"
+              className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-200 focus:outline-none focus:border-amber-400 text-xs"
             >
-              <option value="architecture">Architecture</option>
-              <option value="infrastructure">Infrastructure</option>
-              <option value="security">Security & Auth</option>
-              <option value="data">Data Pipeline</option>
-              <option value="ai-ml">AI & Reasoning Platform</option>
-              <option value="compliance">Compliance & Legal</option>
+              <option value="architecture">System Architecture</option>
+              <option value="infrastructure">Infrastructure &amp; Networking</option>
+              <option value="security">Security &amp; Cryptography</option>
+              <option value="data">Data Persistence &amp; Storage</option>
+              <option value="ai-ml">AI / ML Infrastructure</option>
+              <option value="compliance">Regulatory Compliance</option>
             </select>
           </div>
+
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Priority</label>
+            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
+              Priority &amp; Blast Tier
+            </label>
             <select
               value={priority}
               onChange={(e) => setPriority(e.target.value as DecisionPriority)}
-              className="w-full px-3.5 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 focus:outline-none focus:border-cyan-400"
+              className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-200 focus:outline-none focus:border-amber-400 text-xs"
             >
-              <option value="low">Low Impact</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-              <option value="critical">Critical (Tier-1)</option>
+              <option value="critical">Critical (Broad Service Blast Radius)</option>
+              <option value="high">High (Bounded Domain Impact)</option>
+              <option value="medium">Medium (Component Isolated)</option>
+              <option value="low">Low (Local Configuration)</option>
             </select>
           </div>
         </div>
 
         {/* Summary Description */}
         <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1">Summary Description</label>
+          <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
+            Executive Summary / Problem Statement
+          </label>
           <textarea
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="High-level architectural problem and proposed solution scope."
-            className="w-full px-3.5 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400 resize-none"
+            placeholder="State the core architectural conflict, performance bottleneck, or compliance mandate requiring this decision..."
+            className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-400 text-xs leading-relaxed"
           />
         </div>
 
-        {/* Forensic Reasoning */}
+        {/* Formal Rationale */}
         <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1">
-            Forensic Reasoning & Justification <span className="text-rose-400">*</span>
+          <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
+            Documented Rationale &amp; Evidence Citations <span className="text-amber-400">*</span>
           </label>
           <textarea
             rows={3}
             required
             value={reasoning}
             onChange={(e) => setReasoning(e.target.value)}
-            placeholder="Explain why this decision was chosen over default approaches. Cite benchmarks or constraints."
-            className="w-full px-3.5 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400 resize-none"
+            placeholder="Explain why this option was chosen over alternatives. Cite empirical trade-offs, benchmark numbers, and constraints..."
+            className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-400 text-xs leading-relaxed"
           />
         </div>
 
-        {/* Active Assumptions */}
+        {/* Untested Assumptions */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-semibold text-slate-300">
-              Key Assumptions Underpinning Decision
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">
+              Untested Axioms &amp; Assumptions
             </label>
             <button
               type="button"
               onClick={handleAddAssumption}
-              className="text-[11px] text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-mono"
+              className="flex items-center gap-1 text-[10px] text-amber-400 hover:text-amber-300 transition-colors"
             >
               <Plus className="h-3 w-3" />
-              <span>Add Assumption</span>
+              <span>Add Axiom</span>
             </button>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {assumptions.map((asm, idx) => (
               <div key={idx} className="flex items-center gap-2">
+                <span className="text-[10px] text-slate-400 font-bold shrink-0">#{idx + 1}</span>
                 <input
                   type="text"
                   value={asm}
                   onChange={(e) => handleAssumptionChange(e.target.value, idx)}
-                  placeholder={`Assumption ${idx + 1} (e.g. Latency target < 10ms)`}
-                  className="flex-1 px-3 py-1.5 rounded-lg bg-[#0D1222] border border-[#273249] text-slate-100 text-xs focus:outline-none focus:border-cyan-400"
+                  placeholder="e.g. Network latency between DB and cache remains below 2ms under 50k QPS"
+                  className="flex-1 px-2.5 py-1.5 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-400 text-xs"
                 />
                 {assumptions.length > 1 && (
                   <button
                     type="button"
                     onClick={() => handleRemoveAssumption(idx)}
-                    className="p-1.5 text-slate-400 hover:text-rose-400 rounded"
+                    className="p-1.5 text-slate-400 hover:text-rose-400 transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -231,51 +240,41 @@ export const CreateDecisionModal: React.FC<CreateDecisionModalProps> = ({
           </div>
         </div>
 
-        {/* Primary Alternative Considered */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-[#0D1222] border border-[#273249]/70">
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-              Alternative Evaluated
-            </label>
-            <input
-              type="text"
-              value={alternativeName}
-              onChange={(e) => setAlternativeName(e.target.value)}
-              placeholder="e.g. Managed Pinecone SaaS"
-              className="w-full px-3 py-1.5 rounded-lg bg-[#11182A] border border-[#273249] text-slate-100 text-xs focus:outline-none focus:border-cyan-400"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-300 mb-1">
-              Primary Reason for Rejection
-            </label>
-            <input
-              type="text"
-              value={alternativeReason}
-              onChange={(e) => setAlternativeReason(e.target.value)}
-              placeholder="e.g. Failed EU sovereign boundary mandate"
-              className="w-full px-3 py-1.5 rounded-lg bg-[#11182A] border border-[#273249] text-slate-100 text-xs focus:outline-none focus:border-cyan-400"
-            />
-          </div>
-        </div>
-
-        {/* Expected Outcome */}
+        {/* Expected Production Outcome */}
         <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1">Expected Outcome</label>
+          <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
+            Target Empirical Outcome
+          </label>
           <input
             type="text"
             value={expectedOutcome}
             onChange={(e) => setExpectedOutcome(e.target.value)}
-            placeholder="e.g. $142k annualized savings, zero compliance violations."
-            className="w-full px-3.5 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400"
+            placeholder="e.g. P99 latency reduced from 140ms to <35ms; zero split-brain partition errors"
+            className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-400 text-xs"
           />
         </div>
 
-        <div className="p-2.5 rounded-xl bg-[#080B16] border border-[#273249] text-[11px] text-slate-400 font-mono">
-          Note: Decision recorded in active UI state. Persistent database saving and automatic vector indexing activate in Phase 3.
+        {/* Rejected Alternative */}
+        <div className="p-3 rounded-[3px] bg-[#161B26] border border-[#262F3E] space-y-2">
+          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+            Rejected Alternative Specimen (Optional)
+          </span>
+          <input
+            type="text"
+            value={alternativeName}
+            onChange={(e) => setAlternativeName(e.target.value)}
+            placeholder="Alternative candidate (e.g. Apache Pulsar BookKeeper)"
+            className="w-full px-2.5 py-1.5 rounded-[2px] bg-[#11151D] border border-[#262F3E] text-slate-100 text-xs placeholder-slate-400 focus:outline-none"
+          />
+          <input
+            type="text"
+            value={alternativeReason}
+            onChange={(e) => setAlternativeReason(e.target.value)}
+            placeholder="Empirical rejection rationale (e.g. Excessive JVM heap overhead for edge pods)"
+            className="w-full px-2.5 py-1.5 rounded-[2px] bg-[#11151D] border border-[#262F3E] text-slate-100 text-xs placeholder-slate-400 focus:outline-none"
+          />
         </div>
       </form>
     </Modal>
   );
 };
-

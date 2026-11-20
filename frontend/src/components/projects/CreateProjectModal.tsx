@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
 import { Project } from '@/types';
+import { FolderGit2 } from 'lucide-react';
 
 interface CreateProjectModalProps {
   isOpen: boolean;
@@ -39,7 +40,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
         {
           name: 'Alex Rivera',
           avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100',
-          role: 'Architect',
+          role: 'Lead Architect',
         },
       ],
       decisionCount: 1,
@@ -59,80 +60,78 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Create Decision Intelligence Workspace"
-      description="Initialize a dedicated archaeological workspace to track decisions and evidence."
+      title="Initialize Architectural Workspace"
+      description="Create a bounded system context to isolate decision graphs, empirical evidence, and blast radius modeling."
       maxWidth="lg"
       footer={
-        <>
-          <Button variant="ghost" onClick={onClose} type="button">
+        <div className="flex items-center justify-end gap-2 font-mono text-xs">
+          <Button variant="outline" size="sm" onClick={onClose} type="button">
             Cancel
           </Button>
-          <Button variant="cyan" onClick={handleSubmit} disabled={!name.trim()} type="submit">
-            Initialize Project
+          <Button variant="ochre" size="sm" onClick={handleSubmit} disabled={!name.trim()} type="submit">
+            Initialize Workspace
           </Button>
-        </>
+        </div>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <form onSubmit={handleSubmit} className="space-y-4 font-mono text-xs">
         <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1">
-            Project Name <span className="text-rose-400">*</span>
+          <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
+            Workspace Name <span className="text-amber-400">*</span>
           </label>
           <input
             type="text"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Distributed Token Invalidation Protocol"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400"
+            placeholder="e.g. Ingress Gateway &amp; Zero-Trust Mesh"
+            className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-400 text-xs"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1">Domain Category</label>
+          <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
+            Bounded Context Domain
+          </label>
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full px-3.5 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 focus:outline-none focus:border-cyan-400"
+            className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 focus:outline-none focus:border-amber-400 text-xs"
           >
-            <option value="Architecture & Infrastructure">Architecture & Infrastructure</option>
-            <option value="Database & Storage">Database & Storage</option>
-            <option value="Security & Auth">Security & Auth</option>
-            <option value="AI Platform & LLMs">AI Platform & LLMs</option>
-            <option value="Data Pipelines & Streaming">Data Pipelines & Streaming</option>
+            <option value="Architecture &amp; Infrastructure">Architecture &amp; Infrastructure</option>
+            <option value="Database &amp; Storage">Database &amp; Storage</option>
+            <option value="Security &amp; Auth">Security &amp; Auth</option>
+            <option value="AI Platform">AI Platform</option>
+            <option value="Data Pipeline">Data Pipeline</option>
           </select>
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1">
-            Scope & Objectives
+          <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
+            System Scope Description
           </label>
           <textarea
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Describe the architectural mission and core boundaries."
-            className="w-full px-3.5 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400 resize-none"
+            placeholder="Describe the architectural boundaries, microservices, and operational domain covered by this workspace..."
+            className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-400 text-xs leading-relaxed"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1">
-            Tags (comma separated)
+          <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
+            Technology Boundary Tags (comma-separated)
           </label>
           <input
             type="text"
             value={tagsInput}
             onChange={(e) => setTagsInput(e.target.value)}
-            className="w-full px-3.5 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-400"
+            placeholder="PostgreSQL, Envoy, Redis, Kafka"
+            className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-400 text-xs"
           />
-        </div>
-
-        <div className="p-2.5 rounded-xl bg-[#080B16] border border-[#273249] text-[11px] text-slate-400 font-mono">
-          Note: Workspace initialized for active UI session. Permanent PostgreSQL & Mongo persistence activates in Phase 3.
         </div>
       </form>
     </Modal>
   );
 };
-

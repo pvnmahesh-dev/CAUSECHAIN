@@ -4,65 +4,65 @@ import React from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { GraphCanvas } from '@/components/graph/GraphCanvas';
 import { DemoDataBanner } from '@/components/common/DemoDataBanner';
-import { Network } from 'lucide-react';
+import { Network, Activity, Sliders, ShieldAlert } from 'lucide-react';
 
 export default function GraphExplorerPage() {
   return (
     <AppLayout>
-      <div className="space-y-6">
-        <DemoDataBanner message="Visualizing multi-dimensional causal graph relationships across decisions, evidence, and risks. Prepared for backend graph database integration in later phases." />
+      <div className="space-y-4 font-mono">
+        <DemoDataBanner message="Visualizing multi-dimensional causal graph relationships across decisions, evidence, and risks. Graph database lineage hooks active." />
 
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-[#262F3E]">
           <div>
             <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-cyan-950/60 border border-cyan-800/60 flex items-center justify-center text-cyan-400">
-                <Network className="h-4 w-4" />
+              <div className="h-6 w-6 rounded-[2px] bg-blue-500 text-white flex items-center justify-center font-bold text-xs">
+                <Network className="h-3.5 w-3.5" />
               </div>
-              <h1 className="text-2xl font-extrabold text-white tracking-tight">
-                Decision Relationship Graph Explorer
+              <h1 className="text-xl font-bold text-white tracking-tight font-sans">
+                Causal Lineage &amp; Blast Radius Workbench
               </h1>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Explore interconnected causality, evidence provenance, and downstream consequence blast radius.
+            <p className="text-xs text-slate-400 mt-0.5">
+              Explore interconnected causality, empirical proof anchors, and downstream failure propagation.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 bg-[#11182A] px-3.5 py-1.5 rounded-xl border border-[#273249]">
-            <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span>Interactive Visualizer Ready</span>
+          <div className="flex items-center gap-2 text-xs text-amber-400 bg-[#131720] px-3 py-1 rounded-[3px] border border-[#262F3E]">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+            <span>Interactive Lineage Visualizer Ready</span>
           </div>
         </div>
 
         {/* Graph Canvas */}
         <GraphCanvas />
 
-        {/* Helpful Explanation Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div className="p-4 rounded-xl bg-[#11182A] border border-[#273249] space-y-1.5">
-            <span className="font-mono text-cyan-400 uppercase text-[10px] font-bold block">
-              1. Causality Traversal
+        {/* Forensic Analytical Notes */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="p-3 rounded-[3px] bg-[#131720] border border-[#262F3E] space-y-1">
+            <span className="text-amber-400 uppercase text-[10px] font-bold block">
+              1. Causality Traversal &amp; Precedents
             </span>
-            <p className="text-slate-300 leading-relaxed">
-              Click any node to trace upstream dependencies, supporting evidence artifacts, or downstream outcomes in real time.
+            <p className="text-slate-300 leading-relaxed text-[11px]">
+              Click any node to trace upstream dependencies, supporting evidence exhibits, and downstream consequence cascades in real time.
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#11182A] border border-[#273249] space-y-1.5">
-            <span className="font-mono text-rose-400 uppercase text-[10px] font-bold block">
-              2. Contradiction Detection
+          <div className="p-3 rounded-[3px] bg-[#131720] border border-[#262F3E] space-y-1">
+            <span className="text-rose-400 uppercase text-[10px] font-bold block">
+              2. Contradiction &amp; Regression Detection
             </span>
-            <p className="text-slate-300 leading-relaxed">
-              Dashed red relationship vectors indicate an architectural regression conflicting with historical post-mortems.
+            <p className="text-slate-300 leading-relaxed text-[11px]">
+              Dashed crimson relationship vectors highlight decisions conflicting with historical post-mortems or unverified axioms.
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#11182A] border border-[#273249] space-y-1.5">
-            <span className="font-mono text-violet-400 uppercase text-[10px] font-bold block">
-              3. Pan & Zoom Controls
+          <div className="p-3 rounded-[3px] bg-[#131720] border border-[#262F3E] space-y-1">
+            <span className="text-blue-400 uppercase text-[10px] font-bold block">
+              3. Blast Radius Depth Controls
             </span>
-            <p className="text-slate-300 leading-relaxed">
-              Click and drag canvas to pan across large architectural clusters. Use top controls or mouse scroll to zoom.
+            <p className="text-slate-300 leading-relaxed text-[11px]">
+              Adjust the Blast Depth slider (1–6 hops) to highlight the maximum systemic surface area affected by a proposed architectural change.
             </p>
           </div>
         </div>

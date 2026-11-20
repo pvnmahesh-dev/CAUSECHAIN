@@ -16,28 +16,26 @@ interface TabsProps {
 
 export const Tabs: React.FC<TabsProps> = ({ tabs, activeTab, onChange, className = '' }) => {
   return (
-    <div className={`flex items-center gap-1 border-b border-[#273249] overflow-x-auto no-scrollbar ${className}`}>
+    <div className={`flex items-center gap-1 border-b border-[#1E2638] overflow-x-auto no-scrollbar ${className}`}>
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
         return (
           <button
             key={tab.id}
             onClick={() => onChange(tab.id)}
-            className={`flex items-center gap-2 py-2.5 px-3.5 text-xs font-medium border-b-2 transition-all whitespace-nowrap ${
-              isActive
-                ? 'border-cyan-400 text-cyan-300 bg-cyan-950/20'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-700'
-            }`}
+            className={`flex items-center gap-2 py-2 px-3 text-xs font-mono transition-colors whitespace-nowrap border-b-2 -mb-px ${isActive
+                ? 'border-amber-400 text-amber-300 bg-amber-950/20 font-semibold'
+                : 'border-transparent text-slate-400 hover:text-slate-200 hover:border-[#3E4C63]'
+              }`}
           >
-            {tab.icon && <span className="h-4 w-4 shrink-0">{tab.icon}</span>}
+            {tab.icon && <span className="h-3.5 w-3.5 shrink-0">{tab.icon}</span>}
             <span>{tab.label}</span>
             {tab.count !== undefined && (
               <span
-                className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-                  isActive
-                    ? 'bg-cyan-500/20 text-cyan-300 font-semibold'
-                    : 'bg-slate-800 text-slate-400'
-                }`}
+                className={`text-[10px] px-1.5 py-0.2 rounded-[2px] font-mono ${isActive
+                    ? 'bg-amber-400/20 text-amber-300 font-bold'
+                    : 'bg-[#161C28] text-slate-400'
+                  }`}
               >
                 {tab.count}
               </span>
@@ -48,4 +46,3 @@ export const Tabs: React.FC<TabsProps> = ({ tabs, activeTab, onChange, className
     </div>
   );
 };
-

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CheckCircle2, Clock } from 'lucide-react';
+import { CheckCircle2, Clock, Activity } from 'lucide-react';
 
 interface Stage {
   name: string;
@@ -47,41 +47,44 @@ export const CouncilExecutionTimeline: React.FC<CouncilExecutionTimelineProps> =
   ];
 
   return (
-    <div className="p-4 rounded-xl bg-[#11182A] border border-[#273249] space-y-3">
-      <div className="flex items-center justify-between pb-2 border-b border-[#273249]">
-        <span className="font-mono text-xs uppercase tracking-wider text-slate-300 font-bold">
-          Council Deliberation Pipeline
-        </span>
-        <span className="font-mono text-[11px] text-cyan-400">
-          {isAnalyzing ? `Executing Phase ${currentStep + 1} of 4...` : 'Deliberation Complete'}
+    <div className="p-3.5 rounded-[4px] bg-[#131720] border border-[#262F3E] space-y-2.5 font-mono text-xs">
+      <div className="flex items-center justify-between pb-2 border-b border-[#262F3E]">
+        <div className="flex items-center gap-2">
+          <Activity className="h-3.5 w-3.5 text-amber-400" />
+          <span className="uppercase tracking-wider text-slate-200 font-bold text-xs">
+            Council Inquest Pipeline
+          </span>
+        </div>
+        <span className="text-[10px] text-amber-400 font-bold">
+          {isAnalyzing ? `EXECUTING PHASE 0${currentStep + 1} OF 04...` : 'INQUEST DELIBERATION COMPLETE'}
         </span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
         {stages.map((stage, idx) => (
           <div
             key={idx}
-            className={`p-3 rounded-lg border text-xs space-y-1.5 transition-all ${
+            className={`p-2.5 rounded-[2px] border text-xs space-y-1 transition-colors ${
               stage.status === 'completed'
-                ? 'bg-emerald-950/20 border-emerald-800/50 text-emerald-300'
+                ? 'bg-emerald-950/20 border-emerald-800/60 text-emerald-300'
                 : stage.status === 'running'
-                ? 'bg-cyan-950/30 border-cyan-500/80 text-cyan-300 animate-pulse'
-                : 'bg-[#0D1222] border-[#273249] text-slate-400 opacity-60'
+                ? 'bg-amber-950/30 border-amber-500 text-amber-300 animate-pulse'
+                : 'bg-[#161B26] border-[#262F3E] text-slate-400 opacity-60'
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase font-bold">Stage 0{idx + 1}</span>
+              <span className="text-[9px] uppercase font-bold text-slate-400">Phase 0{idx + 1}</span>
               {stage.status === 'completed' ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                <CheckCircle2 className="h-3 w-3 text-emerald-400" />
               ) : stage.status === 'running' ? (
-                <span className="h-2 w-2 rounded-full bg-cyan-400 animate-ping" />
+                <span className="h-2 w-2 rounded-full bg-amber-400 animate-ping" />
               ) : (
-                <Clock className="h-3.5 w-3.5 text-slate-500" />
+                <Clock className="h-3 w-3 text-slate-500" />
               )}
             </div>
-            <p className="font-semibold text-slate-100">{stage.name}</p>
-            <p className="text-[10px] font-mono text-slate-300">{stage.agent}</p>
-            <p className="text-[11px] text-slate-400 line-clamp-2">{stage.detail}</p>
+            <p className="font-bold text-slate-100 font-sans text-xs">{stage.name}</p>
+            <p className="text-[10px] text-amber-400/90">{stage.agent}</p>
+            <p className="text-[10px] text-slate-300 line-clamp-2 leading-relaxed">{stage.detail}</p>
           </div>
         ))}
       </div>

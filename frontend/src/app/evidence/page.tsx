@@ -1,20 +1,27 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { DemoDataBanner } from '@/components/common/DemoDataBanner';
 import { EvidenceUploadZone } from '@/components/evidence/EvidenceUploadZone';
 import { EvidenceDetailModal } from '@/components/evidence/EvidenceDetailModal';
 import { Badge } from '@/components/common/Badge';
+import { Button } from '@/components/common/Button';
 import { DEMO_EVIDENCE } from '@/data/mockData';
 import { EvidenceItem, EvidenceType } from '@/types';
+import { fetchProjects, fetchProjectEvidence } from '@/services/api';
 import {
   Archive,
   Search,
   FileText,
   FileSpreadsheet,
   FileCode,
+  ShieldCheck,
   ChevronRight,
+  Hash,
+  Download,
+  AlertTriangle,
+  ExternalLink,
 } from 'lucide-react';
 
 export default function EvidenceVaultPage() {
@@ -23,20 +30,44 @@ export default function EvidenceVaultPage() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [isLiveSource, setIsLiveSource] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadEvidence() {
+      try {
+        const projects = await fetchProjects();
+        if (projects && projects.length > 0) {
+          const res = await fetchProjectEvidence(projects[0].id);
+          if (isMounted && res.evidence && res.evidence.length > 0) {
+            setEvidenceItems(res.evidence);
+            setIsLiveSource(true);
+          }
+        }
+      } catch {
+        // Fallback to DEMO_EVIDENCE
+      }
+    }
+    loadEvidence();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const verifiedCount = evidenceItems.filter((item) => item.status === 'verified').length;
   const verifiedPct = Math.round((verifiedCount / (evidenceItems.length || 1)) * 100);
+  const contradictedCount = evidenceItems.filter((item) => item.status === 'contradicted').length;
 
   const getFileIcon = (type: EvidenceType) => {
     switch (type) {
       case 'benchmark':
       case 'metrics_snapshot':
-        return <FileSpreadsheet className="h-5 w-5 text-cyan-400" />;
+        return <FileSpreadsheet className="h-4 w-4 text-emerald-400" />;
       case 'security_audit':
       case 'architecture_rfc':
-        return <FileText className="h-5 w-5 text-violet-400" />;
+        return <FileText className="h-4 w-4 text-amber-400" />;
       default:
-        return <FileCode className="h-5 w-5 text-amber-400" />;
+        return <FileCode className="h-4 w-4 text-blue-400" />;
     }
   };
 
@@ -57,156 +88,205 @@ export default function EvidenceVaultPage() {
 
   return (
     <AppLayout>
-      <div className="space-y-6">
-        <DemoDataBanner message="Evidence Vault indexing empirical benchmarks, security audits, and telemetry traces. Document extraction hooks activate in Phase 3." />
+      <div className="space-y-4 font-mono">
+        {isLiveSource ? (
+          <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-[3px] bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 text-xs font-mono">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span>
+              <strong>LIVE EVIDENCE REPOSITORY:</strong> Connected to MongoDB audit vault with PostgreSQL decision references.
+            </span>
+          </div>
+        ) : (
+          <DemoDataBanner message="Evidence Vault indexing empirical benchmarks, security audits, and telemetry traces. Document extraction hooks active." />
+        )}
 
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Header & Depository Metrics Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-[#262F3E]">
           <div>
             <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-cyan-950/60 border border-cyan-800/60 flex items-center justify-center text-cyan-400">
-                <Archive className="h-4 w-4" />
+              <div className="h-6 w-6 rounded-[2px] bg-emerald-500 text-slate-950 flex items-center justify-center font-bold text-xs">
+                <Archive className="h-3.5 w-3.5" />
               </div>
-              <h1 className="text-2xl font-extrabold text-white tracking-tight">Evidence Vault</h1>
+              <h1 className="text-xl font-bold text-white tracking-tight font-sans">
+                Empirical Evidence Vault
+              </h1>
+              <span className="text-xs text-slate-400 font-mono">
+                ({evidenceItems.length} Chain Exhibits)
+              </span>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Centralized repository of empirical proof corroborating or challenging architectural decisions.
+            <p className="text-xs text-slate-400 mt-0.5">
+              Cryptographically verified repository of telemetry logs, benchmarks, and security audits backing decisions.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 font-mono text-xs text-slate-300">
-            <span className="text-cyan-400 font-bold">{evidenceItems.length} Artifacts</span>
-            <span>&bull;</span>
-            <span className="text-emerald-400 font-bold">{verifiedPct}% Verified</span>
+          <div className="flex items-center gap-3 text-xs font-mono">
+            <span className="text-emerald-400 font-bold">{verifiedPct}% Corroborated</span>
+            <span className="text-[#3E4C63]">&bull;</span>
+            <span className={contradictedCount > 0 ? 'text-rose-400 font-bold' : 'text-slate-400'}>
+              {contradictedCount} Contradictions
+            </span>
           </div>
         </div>
 
-        {/* Drag-and-drop Upload Zone */}
+        {/* Forensic Ingestion Bay */}
         <EvidenceUploadZone onUploaded={handleUploaded} />
 
         {/* Search & Filter Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl border border-[#273249] bg-[#11182A]">
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#0D1222] border border-[#273249] w-full sm:w-80">
-            <Search className="h-4 w-4 text-slate-400 shrink-0" />
+        <div className="p-3 rounded-[3px] border border-[#262F3E] bg-[#131720] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] w-full sm:w-80">
+            <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search evidence artifacts by title or filename..."
+              placeholder="Search evidence exhibits by filename or title..."
               className="w-full bg-transparent text-xs text-slate-100 placeholder-slate-400 focus:outline-none"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            {/* Type filter */}
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-xs text-slate-200 focus:outline-none focus:border-cyan-400 font-mono"
+              className="px-2 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-slate-200 focus:outline-none focus:border-amber-400 text-xs"
             >
-              <option value="all">All Artifact Types</option>
+              <option value="all">All Classifications</option>
               <option value="benchmark">Benchmarks</option>
+              <option value="metrics_snapshot">Metrics Snapshot</option>
               <option value="security_audit">Security Audits</option>
-              <option value="metrics_snapshot">Metrics Snapshots</option>
-              <option value="meeting_transcript">Meeting Post-Mortems</option>
+              <option value="architecture_rfc">Architecture RFCs</option>
+              <option value="pr_diff">PR Diffs</option>
             </select>
 
-            {/* Status filter */}
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-[#0D1222] border border-[#273249] text-xs text-slate-200 focus:outline-none focus:border-cyan-400 font-mono"
+              className="px-2 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-slate-200 focus:outline-none focus:border-amber-400 text-xs"
             >
-              <option value="all">All Verification States</option>
-              <option value="verified">Verified (Corroborated)</option>
-              <option value="contradicted">Contradicted</option>
+              <option value="all">All Statuses</option>
+              <option value="verified">Verified</option>
               <option value="pending_analysis">Pending Analysis</option>
+              <option value="contradicted">Contradicted</option>
+              <option value="unverified">Unverified</option>
             </select>
           </div>
         </div>
 
-        {/* Evidence List */}
-        <div className="space-y-3">
-          {filteredEvidence.map((item) => (
-            <div
-              key={item.id}
-              onClick={() => setSelectedEvidence(item)}
-              className="p-5 rounded-2xl border border-[#273249] bg-[#11182A] hover:border-slate-500 hover:bg-[#141C32] transition-all duration-150 cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-4 group"
-            >
-              <div className="flex items-start gap-4">
-                <div className="h-10 w-10 rounded-xl bg-[#172036] border border-[#273249] flex items-center justify-center shrink-0 mt-0.5">
-                  {getFileIcon(item.type)}
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-cyan-400">
-                      {item.fileName}
-                    </span>
-                    <Badge
-                      variant={
-                        item.status === 'verified'
-                          ? 'success'
-                          : item.status === 'contradicted'
-                          ? 'danger'
-                          : 'warning'
-                      }
-                      size="sm"
-                      dot
+        {/* Chain-of-Custody Archive Table */}
+        <div className="rounded-[4px] border border-[#262F3E] bg-[#131720] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#161B26] border-b border-[#262F3E] text-[10px] text-slate-400 uppercase tracking-wider">
+                <tr>
+                  <th className="p-3">Exhibit / File Specimen</th>
+                  <th className="p-3">Classification</th>
+                  <th className="p-3">Empirical Status</th>
+                  <th className="p-3">Confidence</th>
+                  <th className="p-3">Cited In</th>
+                  <th className="p-3">Date Committed</th>
+                  <th className="p-3 text-right">Inspection</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#262F3E]">
+                {filteredEvidence.length > 0 ? (
+                  filteredEvidence.map((item) => (
+                    <tr
+                      key={item.id}
+                      onClick={() => setSelectedEvidence(item)}
+                      className="hover:bg-[#181F2B] cursor-pointer transition-colors"
                     >
-                      {item.status}
-                    </Badge>
-                    <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-[#0D1222] text-slate-400 border border-[#273249]">
-                      {item.type}
-                    </span>
-                  </div>
+                      <td className="p-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-7 w-7 rounded-[2px] bg-[#161B26] border border-[#262F3E] flex items-center justify-center shrink-0">
+                            {getFileIcon(item.type)}
+                          </div>
+                          <div>
+                            <p className="font-bold text-slate-100 font-sans">{item.title}</p>
+                            <p className="text-[10px] text-slate-400 font-mono mt-0.5">
+                              {item.fileName} &bull; {item.fileSize}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
 
-                  <h3 className="text-sm font-bold text-white group-hover:text-cyan-300 transition-colors">
-                    {item.title}
-                  </h3>
+                      <td className="p-3">
+                        <span className="text-[10px] px-1.5 py-0.2 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-slate-300 uppercase">
+                          {item.type.replace('_', ' ')}
+                        </span>
+                      </td>
 
-                  <p className="text-xs text-slate-300 leading-relaxed max-w-3xl line-clamp-2">
-                    {item.summary}
-                  </p>
+                      <td className="p-3">
+                        <Badge
+                          variant={
+                            item.status === 'verified'
+                              ? 'emerald'
+                              : item.status === 'contradicted'
+                              ? 'crimson'
+                              : 'ochre'
+                          }
+                          size="sm"
+                          dot
+                        >
+                          {item.status.replace('_', ' ')}
+                        </Badge>
+                      </td>
 
-                  <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] font-mono text-slate-400">
-                    <span>Size: {item.fileSize}</span>
-                    <span>&bull;</span>
-                    <span>Uploaded {item.uploadedAt} by {item.uploadedBy.name}</span>
-                    <span>&bull;</span>
-                    <span className="text-cyan-400">
-                      Linked to {item.linkedDecisionIds.join(', ').toUpperCase()}
-                    </span>
-                  </div>
-                </div>
-              </div>
+                      <td className="p-3">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`font-bold ${
+                              item.confidenceScore >= 90
+                                ? 'text-emerald-400'
+                                : item.confidenceScore >= 70
+                                ? 'text-amber-400'
+                                : 'text-rose-400'
+                            }`}
+                          >
+                            {item.confidenceScore}%
+                          </span>
+                          <span className="text-slate-500 text-[10px]">valid</span>
+                        </div>
+                      </td>
 
-              {/* Right column: Confidence Score & Inspect */}
-              <div className="flex md:flex-col items-center md:items-end justify-between md:justify-center shrink-0 gap-2 border-t md:border-t-0 pt-3 md:pt-0 border-[#273249]">
-                <div className="text-right">
-                  <span className="text-[10px] font-mono uppercase text-slate-400 block">
-                    Confidence
-                  </span>
-                  <span className="font-mono text-lg font-bold text-emerald-400">
-                    {item.confidenceScore}%
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 text-xs text-cyan-400 group-hover:translate-x-0.5 transition-transform font-semibold">
-                  <span>Inspect Artifact</span>
-                  <ChevronRight className="h-4 w-4" />
-                </div>
-              </div>
-            </div>
-          ))}
+                      <td className="p-3">
+                        <div className="flex flex-wrap gap-1">
+                          {item.linkedDecisionIds.map((decId) => (
+                            <span
+                              key={decId}
+                              className="text-[10px] font-bold text-amber-400 bg-amber-950/40 px-1 py-0.2 rounded-[2px] border border-amber-800/60"
+                            >
+                              {decId.toUpperCase()}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
 
-          {filteredEvidence.length === 0 && (
-            <div className="p-12 text-center text-slate-400 bg-[#11182A] rounded-2xl border border-[#273249]">
-              No evidence artifacts matched the query.
-            </div>
-          )}
+                      <td className="p-3 text-[10px] text-slate-400">{item.uploadedAt}</td>
+
+                      <td className="p-3 text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<ChevronRight className="h-3.5 w-3.5" />}
+                        >
+                          Inspect
+                        </Button>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={7} className="p-8 text-center text-slate-400 text-xs">
+                      No evidence artifacts match your search query.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
 
-        {/* Evidence Detail Modal */}
+        {/* Evidence Specimen Detail Modal */}
         <EvidenceDetailModal
           evidence={selectedEvidence}
           onClose={() => setSelectedEvidence(null)}

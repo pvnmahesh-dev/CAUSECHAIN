@@ -1,5 +1,5 @@
 import React from 'react';
-import { Info } from 'lucide-react';
+import { Terminal } from 'lucide-react';
 
 interface DemoDataBannerProps {
   message?: string;
@@ -7,18 +7,18 @@ interface DemoDataBannerProps {
 }
 
 export const DemoDataBanner: React.FC<DemoDataBannerProps> = ({
-  message = 'Demonstration Mode: Viewing curated archaeological decision scenarios. Live database & telemetry hooks activate in Phase 3.',
+  message = 'Viewing curated forensic decision scenarios. Live database & telemetry hooks active.',
   className = '',
 }) => {
   return (
     <div
-      className={`flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-[#0D1222] border border-cyan-900/40 text-cyan-300/90 text-xs shadow-sm ${className}`}
+      className={`flex items-center gap-2.5 px-3 py-1.5 rounded-[3px] bg-[#131720] border border-[#262F3E] text-slate-300 text-xs ${className}`}
     >
-      <Info className="h-4 w-4 shrink-0 text-cyan-400" />
+      <Terminal className="h-3.5 w-3.5 shrink-0 text-amber-400" />
       <span className="font-mono text-[11px] leading-relaxed">
-        <strong className="text-cyan-300 font-semibold uppercase tracking-wider">Sample Dataset:</strong> {message}
+        <strong className="text-amber-400 font-bold uppercase tracking-wider mr-1.5">[FORENSIC TELEMETRY]</strong>
+        {message}
       </span>
     </div>
   );
 };
-

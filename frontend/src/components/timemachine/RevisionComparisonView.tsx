@@ -3,13 +3,13 @@
 import React, { useState, useEffect } from 'react';
 import { DEMO_REVISIONS } from '@/data/mockData';
 import { DecisionRevision } from '@/types';
-import { History } from 'lucide-react';
+import { History, GitCommit, User, Calendar, FileDiff, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { fetchProjects, fetchDecisionsByProject, fetchDecisionRevisions } from '@/services/api';
+import { Badge } from '@/components/common/Badge';
 
 export const RevisionComparisonView: React.FC = () => {
   const [revisions, setRevisions] = useState<DecisionRevision[]>(DEMO_REVISIONS);
   const [selectedRevId, setSelectedRevId] = useState<string>(DEMO_REVISIONS[0].id);
-
   const [isLiveSource, setIsLiveSource] = useState(false);
 
   useEffect(() => {
@@ -44,147 +44,179 @@ export const RevisionComparisonView: React.FC = () => {
     previousRevIndex < revisions.length ? revisions[previousRevIndex] : null;
 
   return (
-    <div className="space-y-6">
-      {/* Revision Selection Timeline Bar */}
-      <div className="p-4 rounded-2xl border border-[#273249] bg-[#11182A] space-y-3">
-        <div className="flex items-center justify-between pb-2 border-b border-[#273249]">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
-            <History className="h-4 w-4 text-cyan-400" />
-            <span>Decision Revision Timeline (DEC-104)</span>
-            {isLiveSource ? (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-950/60 border border-emerald-800/60 text-emerald-400">
-                Live PostgreSQL Revisions
-              </span>
-            ) : (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-950/60 border border-amber-800/60 text-amber-400">
-                Sample Revision Dataset
-              </span>
-            )}
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 font-mono text-xs items-start">
+      {/* Left Column: Stratigraphic Core Sample Timeline (4 Cols on lg) */}
+      <div className="lg:col-span-4 p-3.5 rounded-[4px] border border-[#262F3E] bg-[#131720] space-y-3">
+        <div className="flex items-center justify-between pb-2 border-b border-[#262F3E]">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
+            <History className="h-4 w-4 text-amber-400" />
+            <span>Stratigraphic Core (DEC-104)</span>
           </div>
-          <span className="font-mono text-xs text-slate-400">
-            {revisions.length} Revisions Recorded
+          <span className="text-[10px] text-slate-400 font-bold">
+            {revisions.length} Strata Layers
           </span>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
-          {revisions.map((rev) => {
+        {isLiveSource && (
+          <div className="p-1.5 rounded-[2px] bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 text-[10px]">
+            &bull; Live PostgreSQL audit revisions
+          </div>
+        )}
+
+        {/* Stratigraphic Vertical Sedimentary Drill */}
+        <div className="space-y-2 relative before:absolute before:inset-0 before:left-3.5 before:w-0.5 before:bg-[#262F3E]">
+          {revisions.map((rev, idx) => {
             const isSelected = rev.id === selectedRevId;
             return (
-              <button
+              <div
                 key={rev.id}
                 onClick={() => setSelectedRevId(rev.id)}
-                className={`flex items-center gap-2.5 p-3 rounded-xl border text-left shrink-0 transition-all ${
+                className={`relative pl-8 pr-3 py-2.5 rounded-[3px] border cursor-pointer transition-colors ${
                   isSelected
-                    ? 'border-cyan-400 bg-[#172036] shadow-lg shadow-cyan-950/20'
-                    : 'border-[#273249] bg-[#0D1222] hover:border-slate-600'
+                    ? 'border-amber-400 bg-[#181F2B] shadow-sm'
+                    : 'border-[#262F3E] bg-[#161B26] hover:border-[#3E4C63]'
                 }`}
               >
+                {/* Stratum node indicator */}
                 <div
-                  className={`h-7 w-7 rounded-lg flex items-center justify-center font-mono font-bold text-xs ${
+                  className={`absolute left-2 top-3 h-3.5 w-3.5 rounded-[2px] flex items-center justify-center font-bold text-[8px] z-10 ${
                     isSelected
-                      ? 'bg-cyan-500 text-slate-950'
-                      : 'bg-slate-800 text-slate-300'
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-slate-800 text-slate-400 border border-[#2B3547]'
                   }`}
                 >
-                  {rev.version}
+                  {revisions.length - idx}
                 </div>
-                <div className="text-xs">
-                  <p className="font-semibold text-slate-200 leading-tight">
-                    {rev.author.name}
-                  </p>
-                  <p className="text-[10px] text-slate-400 font-mono mt-0.5">
+
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-amber-400 text-xs">
+                    Layer {rev.version}
+                  </span>
+                  <span className="text-[10px] text-slate-400">
                     {rev.timestamp.split(' ')[0]}
-                  </p>
+                  </span>
                 </div>
-              </button>
+
+                <p className="text-[11px] text-slate-200 mt-0.5 line-clamp-1">
+                  {rev.changeSummary}
+                </p>
+
+                <div className="text-[10px] text-slate-400 mt-1">
+                  Author: <span className="text-slate-300 font-semibold">{rev.author.name}</span>
+                </div>
+              </div>
             );
           })}
         </div>
       </div>
 
-      {/* Comparison Diff Box */}
-      <div className="rounded-2xl border border-[#273249] bg-[#11182A] p-6 shadow-xl space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#273249] gap-2">
-          <div>
+      {/* Right Column: Comparative Specimen Desk & Field-by-Field Diff (8 Cols on lg) */}
+      <div className="lg:col-span-8 space-y-4">
+        {/* Comparison Header */}
+        <div className="p-4 rounded-[4px] border border-[#262F3E] bg-[#131720] space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-[#262F3E] gap-2">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-bold text-cyan-400">
-                Comparing {selectedRev.version}
+              <span className="text-xs font-bold text-amber-400 bg-amber-950/40 px-2 py-0.5 rounded-[2px] border border-amber-800/60">
+                Layer {selectedRev.version}
               </span>
-              <span className="text-slate-500">with</span>
-              <span className="font-mono text-xs text-slate-400">
-                {previousRev ? previousRev.version : 'Initial Draft'}
+              <span className="text-slate-500">comparing with</span>
+              <span className="text-xs font-bold text-slate-400 bg-[#161B26] px-2 py-0.5 rounded-[2px] border border-[#262F3E]">
+                {previousRev ? `Layer ${previousRev.version}` : 'Origin Stratum'}
               </span>
             </div>
-            <p className="text-xs text-slate-300 mt-1">{selectedRev.changeSummary}</p>
+
+            <div className="text-[10px] text-slate-400">
+              AUDIT SIGNATURE: {selectedRev.author.name.toUpperCase()} ({selectedRev.author.role.toUpperCase()})
+            </div>
           </div>
-          <div className="flex items-center gap-3 text-xs text-slate-400 font-mono">
-            <span>Author: {selectedRev.author.name} ({selectedRev.author.role})</span>
+
+          <div>
+            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">
+              Recorded Stratum Modification Summary
+            </span>
+            <p className="text-xs text-slate-200 bg-[#161B26] p-2.5 rounded-[2px] border border-[#262F3E] leading-relaxed">
+              {selectedRev.changeSummary}
+            </p>
           </div>
         </div>
 
-        {/* Changes Table */}
-        <div>
-          <h4 className="text-xs font-mono uppercase tracking-wider text-slate-400 font-semibold mb-3">
-            Field-by-Field Modification Diff
-          </h4>
-          <div className="space-y-3">
+        {/* Field-by-Field Modification Diff */}
+        <div className="p-4 rounded-[4px] border border-[#262F3E] bg-[#131720] space-y-3">
+          <div className="flex items-center justify-between pb-2 border-b border-[#262F3E]">
+            <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider">
+              Field-by-Field Delta Matrix
+            </span>
+            <span className="text-[10px] text-slate-400">
+              {selectedRev.changes.length} Modifications Logged
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
             {selectedRev.changes.map((ch, idx) => (
               <div
                 key={idx}
-                className="p-3.5 rounded-xl bg-[#0D1222] border border-[#273249] space-y-2 text-xs"
+                className="p-3 rounded-[3px] bg-[#161B26] border border-[#262F3E] space-y-2"
               >
-                <span className="font-mono text-[11px] font-bold text-cyan-400 uppercase">
-                  {ch.field}
+                <span className="font-bold text-amber-400 uppercase text-[11px]">
+                  Property: {ch.field}
                 </span>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
-                  {/* Previous */}
-                  <div className="p-2.5 rounded-lg bg-rose-950/20 border border-rose-900/40 text-slate-300">
-                    <span className="text-rose-400 font-mono text-[10px] font-semibold block mb-1">
-                      - Previous ({previousRev?.version || 'Initial'}):
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+                  {/* Previous State */}
+                  <div className="p-2 rounded-[2px] bg-rose-950/20 border border-rose-900/50 text-slate-300">
+                    <span className="text-rose-400 text-[10px] font-bold block mb-0.5">
+                      - Former State ({previousRev?.version || 'Initial'}):
                     </span>
-                    <p className="font-mono text-rose-200/90">{ch.oldValue}</p>
+                    <p className="text-rose-200/90 leading-relaxed">{ch.oldValue}</p>
                   </div>
-                  {/* New */}
-                  <div className="p-2.5 rounded-lg bg-emerald-950/20 border border-emerald-900/40 text-slate-200">
-                    <span className="text-emerald-400 font-mono text-[10px] font-semibold block mb-1">
-                      + Updated ({selectedRev.version}):
+
+                  {/* Updated State */}
+                  <div className="p-2 rounded-[2px] bg-emerald-950/20 border border-emerald-900/50 text-slate-200">
+                    <span className="text-emerald-400 text-[10px] font-bold block mb-0.5">
+                      + Stratum State ({selectedRev.version}):
                     </span>
-                    <p className="font-mono text-emerald-200/90">{ch.newValue}</p>
+                    <p className="text-emerald-200/90 leading-relaxed">{ch.newValue}</p>
                   </div>
                 </div>
               </div>
             ))}
           </div>
-        </div>
 
-        {/* Reasoning Diff */}
-        {selectedRev.reasoningDiff && (
-          <div className="pt-2 border-t border-[#273249] space-y-3">
-            <h4 className="text-xs font-mono uppercase tracking-wider text-slate-400 font-semibold">
-              Reasoning Evolution Rationale
-            </h4>
-            <div className="space-y-2 text-xs">
-              {selectedRev.reasoningDiff.added.map((item, idx) => (
-                <div
-                  key={`add-${idx}`}
-                  className="p-2.5 rounded-lg bg-emerald-950/20 border border-emerald-900/40 text-emerald-300 flex items-start gap-2"
-                >
-                  <span className="font-bold text-emerald-400 font-mono">+</span>
-                  <span>{item}</span>
+          {/* Rationale Evolution Diff */}
+          {selectedRev.reasoningDiff && (
+            <div className="pt-2 border-t border-[#262F3E] space-y-2">
+              <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">
+                Rationale Evolution (Natural Language Delta)
+              </span>
+
+              {selectedRev.reasoningDiff.added.length > 0 && (
+                <div className="p-2.5 rounded-[2px] bg-emerald-950/20 border border-emerald-900/50 space-y-1">
+                  <span className="text-emerald-400 text-[10px] font-bold block">
+                    + Newly Established Reasoning:
+                  </span>
+                  {selectedRev.reasoningDiff.added.map((line, lIdx) => (
+                    <p key={lIdx} className="text-[11px] text-emerald-200/90">
+                      &bull; {line}
+                    </p>
+                  ))}
                 </div>
-              ))}
-              {selectedRev.reasoningDiff.removed.map((item, idx) => (
-                <div
-                  key={`rem-${idx}`}
-                  className="p-2.5 rounded-lg bg-rose-950/20 border border-rose-900/40 text-rose-300 flex items-start gap-2"
-                >
-                  <span className="font-bold text-rose-400 font-mono">-</span>
-                  <span>{item}</span>
+              )}
+
+              {selectedRev.reasoningDiff.removed.length > 0 && (
+                <div className="p-2.5 rounded-[2px] bg-rose-950/20 border border-rose-900/50 space-y-1">
+                  <span className="text-rose-400 text-[10px] font-bold block">
+                    - Deprecated / Invalidated Rationale:
+                  </span>
+                  {selectedRev.reasoningDiff.removed.map((line, lIdx) => (
+                    <p key={lIdx} className="text-[11px] text-rose-200/90">
+                      &bull; {line}
+                    </p>
+                  ))}
                 </div>
-              ))}
+              )}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

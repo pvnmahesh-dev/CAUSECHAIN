@@ -60,36 +60,41 @@ function RegisterForm() {
   const isPasswordLongEnough = Array.from(password.normalize('NFC')).length >= 12;
 
   return (
-    <div className="w-full max-w-md mx-auto p-6">
+    <div className="w-full max-w-md mx-auto p-4 font-mono">
       {/* Brand Header */}
-      <div className="text-center mb-8">
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 mb-4 shadow-lg shadow-indigo-500/5">
-          <ShieldCheck className="w-6 h-6" />
+      <div className="text-center mb-6">
+        <div className="inline-flex items-center justify-center w-11 h-11 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-amber-400 mb-3">
+          <ShieldCheck className="w-5 h-5" />
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-100">
-          Create an Account
-        </h1>
-        <p className="text-sm text-zinc-400 mt-1">
-          Join CAUSECHAIN as an Architectural Reviewer
+        <div className="flex items-center justify-center gap-2 mb-1">
+          <h1 className="text-base font-bold tracking-wider text-white uppercase">
+            Enroll Reviewer Identity
+          </h1>
+          <span className="text-[10px] text-amber-400 font-bold border border-amber-500/30 px-1 py-0.2 rounded-[2px] bg-amber-950/20">
+            NIST SP 800-63B
+          </span>
+        </div>
+        <p className="text-xs text-slate-400">
+          CAUSECHAIN // Join As An Architectural Reviewer
         </p>
       </div>
 
       {/* Form Card */}
-      <div className="bg-zinc-900/60 border border-zinc-800/80 rounded-2xl p-6 shadow-xl backdrop-blur-sm">
+      <div className="bg-[#131720] border border-[#262F3E] rounded-[2px] p-6 space-y-4">
         {activeError && (
-          <div className="mb-6 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-start gap-3 text-rose-400 text-sm">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-            <div className="flex-1 font-medium">{activeError}</div>
+          <div className="p-3 rounded-[2px] bg-rose-950/40 border border-rose-900/60 flex items-start gap-2.5 text-rose-300 text-xs">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-rose-400" />
+            <div className="flex-1 font-mono">{activeError}</div>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-2">
-              Full Name
+            <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+              [ FULL LEGAL / ARCHITECT NAME ]
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
                 <User className="w-4 h-4" />
               </div>
               <input
@@ -102,17 +107,17 @@ function RegisterForm() {
                   if (activeError) setLocalError(null);
                 }}
                 placeholder="Dr. Elena Rostova"
-                className="w-full pl-10 pr-4 py-2.5 bg-zinc-950/60 border border-zinc-800 rounded-xl text-zinc-100 placeholder-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500/60 transition-all"
+                className="w-full pl-9 pr-3.5 py-2 bg-[#0D0F14] border border-[#262F3E] rounded-[2px] text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:border-amber-400 font-mono transition-colors"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-2">
-              Email Address
+            <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+              [ EMAIL ADDRESS ]
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
                 <Mail className="w-4 h-4" />
               </div>
               <input
@@ -125,17 +130,17 @@ function RegisterForm() {
                   if (activeError) setLocalError(null);
                 }}
                 placeholder="architect@causechain.network"
-                className="w-full pl-10 pr-4 py-2.5 bg-zinc-950/60 border border-zinc-800 rounded-xl text-zinc-100 placeholder-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500/60 transition-all"
+                className="w-full pl-9 pr-3.5 py-2 bg-[#0D0F14] border border-[#262F3E] rounded-[2px] text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:border-amber-400 font-mono transition-colors"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-2">
-              Password
+            <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+              [ PASSPHRASE ]
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
                 <Lock className="w-4 h-4" />
               </div>
               <input
@@ -148,29 +153,29 @@ function RegisterForm() {
                   if (activeError) setLocalError(null);
                 }}
                 placeholder="Minimum 12 characters (passphrases welcome)"
-                className="w-full pl-10 pr-4 py-2.5 bg-zinc-950/60 border border-zinc-800 rounded-xl text-zinc-100 placeholder-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500/60 transition-all"
+                className="w-full pl-9 pr-3.5 py-2 bg-[#0D0F14] border border-[#262F3E] rounded-[2px] text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:border-amber-400 font-mono transition-colors"
               />
             </div>
             {/* NIST Helper indicator */}
-            <div className="mt-2 flex items-center gap-1.5 text-xs">
+            <div className="mt-1.5 flex items-center gap-1.5 text-[10px]">
               {isPasswordLongEnough ? (
-                <span className="text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> NIST Length Requirement Met (12+ characters)
+                <span className="text-emerald-400 flex items-center gap-1 font-bold">
+                  <CheckCircle2 className="w-3 h-3" /> [ NIST POLICY SATISFIED: 12+ CHARS ]
                 </span>
               ) : (
-                <span className="text-zinc-500">
-                  Must be at least 12 characters. Passphrases, emojis & spaces permitted.
+                <span className="text-slate-500">
+                  Must be at least 12 characters (NIST SP 800-63B).
                 </span>
               )}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-2">
-              Confirm Password
+            <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+              [ CONFIRM PASSPHRASE ]
             </label>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-500">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
                 <Lock className="w-4 h-4" />
               </div>
               <input
@@ -182,8 +187,8 @@ function RegisterForm() {
                   setConfirmPassword(e.target.value);
                   if (activeError) setLocalError(null);
                 }}
-                placeholder="Repeat password"
-                className="w-full pl-10 pr-4 py-2.5 bg-zinc-950/60 border border-zinc-800 rounded-xl text-zinc-100 placeholder-zinc-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500/60 transition-all"
+                placeholder="Repeat passphrase"
+                className="w-full pl-9 pr-3.5 py-2 bg-[#0D0F14] border border-[#262F3E] rounded-[2px] text-slate-100 placeholder-slate-500 text-xs focus:outline-none focus:border-amber-400 font-mono transition-colors"
               />
             </div>
           </div>
@@ -191,30 +196,30 @@ function RegisterForm() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full mt-6 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-medium rounded-xl text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20 cursor-pointer disabled:cursor-not-allowed"
+            className="w-full mt-4 py-2 px-4 bg-amber-500 hover:bg-amber-400 disabled:bg-[#161B26] disabled:text-slate-500 text-slate-950 font-bold rounded-[2px] text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed uppercase"
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Creating Account...</span>
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-950" />
+                <span>COMMITTING IDENTITY...</span>
               </>
             ) : (
               <>
-                <span>Register Account</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>[ REGISTER AUDIT IDENTITY ]</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </>
             )}
           </button>
         </form>
 
-        <div className="mt-6 pt-6 border-t border-zinc-800/60 text-center">
-          <p className="text-xs text-zinc-400">
-            Already have an account?{' '}
+        <div className="mt-4 pt-4 border-t border-[#262F3E] text-center">
+          <p className="text-[11px] text-slate-400">
+            Enrolled reviewer?{' '}
             <Link
               href="/login"
-              className="text-indigo-400 hover:text-indigo-300 font-semibold transition-colors"
+              className="text-amber-400 hover:text-amber-300 font-bold underline transition-colors"
             >
-              Sign in
+              [ AUTHENTICATE TERMINAL ]
             </Link>
           </p>
         </div>
@@ -225,12 +230,12 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-zinc-950 px-4 py-12">
+    <div className="min-h-screen flex items-center justify-center bg-[#0D0F14] px-4 py-12 font-mono">
       <Suspense
         fallback={
-          <div className="flex items-center justify-center text-zinc-500 gap-2">
-            <Loader2 className="w-5 h-5 animate-spin" />
-            <span>Loading...</span>
+          <div className="flex items-center justify-center text-slate-500 gap-2 font-mono text-xs">
+            <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+            <span>[ INITIALIZING REGISTRATION ROUTER... ]</span>
           </div>
         }
       >

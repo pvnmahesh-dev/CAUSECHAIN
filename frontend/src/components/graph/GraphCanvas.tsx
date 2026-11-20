@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ZoomIn,
@@ -8,24 +8,31 @@ import {
   Maximize2,
   Search,
   X,
+  Network,
+  ShieldAlert,
+  ArrowRight,
+  Layers,
+  Activity,
+  Sliders,
 } from 'lucide-react';
 import { DEMO_GRAPH_DATA } from '@/data/mockData';
 import { GraphNode, GraphEdge, NodeType } from '@/types';
 import { Button } from '@/components/common/Button';
+import { Badge } from '@/components/common/Badge';
 import { fetchProjects, fetchProjectGraph } from '@/services/api';
 
 export const GraphCanvas: React.FC = () => {
   const router = useRouter();
   const [nodes, setNodes] = useState<GraphNode[]>(DEMO_GRAPH_DATA.nodes);
   const [edges, setEdges] = useState<GraphEdge[]>(DEMO_GRAPH_DATA.edges);
-  const [selectedNode, setSelectedNode] = useState<GraphNode | null>(nodes[0]);
+  const [selectedNode, setSelectedNode] = useState<GraphNode | null>(nodes[0] || null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<string>('all');
+  const [blastDepth, setBlastDepth] = useState<number>(3);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [isLoading, setIsLoading] = useState(false);
   const [isLiveGraph, setIsLiveGraph] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -34,7 +41,6 @@ export const GraphCanvas: React.FC = () => {
     let isMounted = true;
     async function loadGraph() {
       try {
-        setIsLoading(true);
         const projects = await fetchProjects();
         if (projects && projects.length > 0) {
           const graphData = await fetchProjectGraph(projects[0].id);
@@ -47,8 +53,6 @@ export const GraphCanvas: React.FC = () => {
         }
       } catch {
         // Fallback to DEMO_GRAPH_DATA
-      } finally {
-        if (isMounted) setIsLoading(false);
       }
     }
     loadGraph();
@@ -79,6 +83,33 @@ export const GraphCanvas: React.FC = () => {
 
   const handleMouseUp = () => setIsDragging(false);
 
+  // Compute blast radius reachable nodes from selected node up to blastDepth hops
+  const blastRadiusNodes = useMemo(() => {
+    if (!selectedNode) return new Set<string>();
+    const reachable = new Set<string>([selectedNode.id]);
+    let currentLevel = new Set<string>([selectedNode.id]);
+
+    for (let depth = 0; depth < blastDepth; depth++) {
+      const nextLevel = new Set<string>();
+      for (const nodeId of currentLevel) {
+        for (const edge of edges) {
+          if (edge.source === nodeId && !reachable.has(edge.target)) {
+            reachable.add(edge.target);
+            nextLevel.add(edge.target);
+          }
+          if (edge.target === nodeId && !reachable.has(edge.source)) {
+            reachable.add(edge.source);
+            nextLevel.add(edge.source);
+          }
+        }
+      }
+      currentLevel = nextLevel;
+      if (currentLevel.size === 0) break;
+    }
+
+    return reachable;
+  }, [selectedNode, edges, blastDepth]);
+
   const filteredNodes = nodes.filter((n) => {
     const matchesFilter = activeFilter === 'all' || n.type === activeFilter;
     const matchesSearch =
@@ -91,34 +122,34 @@ export const GraphCanvas: React.FC = () => {
   const getNodeColor = (type: NodeType) => {
     switch (type) {
       case 'decision':
-        return { bg: '#8B5CF6', border: '#A78BFA', text: '#FFFFFF', label: 'Decision' };
+        return { bg: '#F59E0B', border: '#D97706', text: '#0D0F14', label: 'Decision' };
       case 'evidence':
-        return { bg: '#22D3EE', border: '#67E8F9', text: '#080B16', label: 'Evidence' };
+        return { bg: '#10B981', border: '#059669', text: '#0D0F14', label: 'Evidence' };
       case 'assumption':
-        return { bg: '#F59E0B', border: '#FBBF24', text: '#080B16', label: 'Assumption' };
+        return { bg: '#FBBF24', border: '#B45309', text: '#0D0F14', label: 'Assumption' };
       case 'risk':
-        return { bg: '#EF4444', border: '#F87171', text: '#FFFFFF', label: 'Risk' };
+        return { bg: '#F43F5E', border: '#BE123C', text: '#FFFFFF', label: 'Risk' };
       case 'outcome':
-        return { bg: '#22C55E', border: '#4ADE80', text: '#FFFFFF', label: 'Outcome' };
+        return { bg: '#3B82F6', border: '#2563EB', text: '#FFFFFF', label: 'Outcome' };
       case 'alternative':
-        return { bg: '#64748B', border: '#94A3B8', text: '#FFFFFF', label: 'Alternative' };
+        return { bg: '#64748B', border: '#475569', text: '#FFFFFF', label: 'Alternative' };
       default:
-        return { bg: '#172036', border: '#273249', text: '#F8FAFC', label: 'Node' };
+        return { bg: '#1F2636', border: '#262F3E', text: '#F8FAFC', label: 'Node' };
     }
   };
 
   const getEdgeColor = (type?: string) => {
     switch (type) {
       case 'supports':
-        return '#22D3EE';
+        return '#10B981'; // Phosphor Emerald
       case 'contradicts':
-        return '#EF4444';
+        return '#F43F5E'; // Inquest Crimson
       case 'depends_on':
-        return '#F59E0B';
+        return '#3B82F6'; // Causal Blueprint
       case 'leads_to':
-        return '#22C55E';
+        return '#F59E0B'; // Archival Ochre
       default:
-        return '#64748B';
+        return '#475569';
     }
   };
 
@@ -127,17 +158,17 @@ export const GraphCanvas: React.FC = () => {
     : [];
 
   return (
-    <div className="relative w-full h-[680px] rounded-2xl border border-[#273249] bg-[#0A0E1C] overflow-hidden flex flex-col select-none">
+    <div className="relative w-full h-[700px] rounded-[4px] border border-[#262F3E] bg-[#0A0D13] overflow-hidden flex flex-col select-none font-mono">
       {/* Top Toolbar */}
-      <div className="h-14 px-4 border-b border-[#273249] bg-[#0D1222]/90 backdrop-blur flex items-center justify-between gap-3 z-10">
+      <div className="h-12 px-3 sm:px-4 border-b border-[#262F3E] bg-[#11151D] flex items-center justify-between gap-3 z-10 text-xs">
         {/* Search */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#11182A] border border-[#273249] w-52 sm:w-72">
+        <div className="flex items-center gap-2 px-2.5 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] w-48 sm:w-64">
           <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search graph nodes..."
+            placeholder="Filter lineage nodes..."
             className="w-full bg-transparent text-xs text-slate-200 placeholder-slate-400 focus:outline-none"
           />
           {searchQuery && (
@@ -148,58 +179,63 @@ export const GraphCanvas: React.FC = () => {
         </div>
 
         {/* Filter Badges */}
-        <div className="hidden md:flex items-center gap-1.5 overflow-x-auto text-[11px] font-mono">
-          {['all', 'decision', 'evidence', 'assumption', 'risk', 'outcome', 'alternative'].map(
-            (type) => (
-              <button
-                key={type}
-                onClick={() => setActiveFilter(type)}
-                className={`px-2.5 py-1 rounded-lg uppercase tracking-wider transition-colors ${
-                  activeFilter === type
-                    ? 'bg-cyan-950 text-cyan-300 border border-cyan-800/80 font-bold'
-                    : 'bg-[#11182A] text-slate-400 hover:text-slate-200 border border-[#273249]'
-                }`}
-              >
-                {type}
-              </button>
-            )
-          )}
+        <div className="hidden lg:flex items-center gap-1 overflow-x-auto text-[10px]">
+          {['all', 'decision', 'evidence', 'assumption', 'risk', 'outcome'].map((type) => (
+            <button
+              key={type}
+              onClick={() => setActiveFilter(type)}
+              className={`px-2 py-0.5 rounded-[2px] uppercase tracking-wider transition-colors ${
+                activeFilter === type
+                  ? 'bg-amber-950/60 text-amber-300 border border-amber-800/80 font-bold'
+                  : 'bg-[#161B26] text-slate-400 hover:text-slate-200 border border-[#262F3E]'
+              }`}
+            >
+              {type}
+            </button>
+          ))}
         </div>
 
-        {/* Zoom Controls & Status */}
-        <div className="flex items-center gap-2">
-          {isLiveGraph ? (
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-mono bg-emerald-950/60 border border-emerald-800/60 text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" /> Live Graph
-            </span>
-          ) : (
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-mono bg-amber-950/60 border border-amber-800/60 text-amber-400">
-              Sample Graph
-            </span>
-          )}
+        {/* Blast Radius Slider & Zoom Controls */}
+        <div className="flex items-center gap-3">
+          {/* Blast Radius Depth Slider */}
+          <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-[11px]">
+            <Sliders className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+            <span className="text-slate-400">Blast Depth:</span>
+            <input
+              type="range"
+              min={1}
+              max={6}
+              value={blastDepth}
+              onChange={(e) => setBlastDepth(Number(e.target.value))}
+              className="w-16 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-400"
+              title="Downstream Propagation Depth"
+            />
+            <span className="text-amber-400 font-bold text-xs">{blastDepth} hops</span>
+          </div>
 
-          <div className="flex items-center gap-1 bg-[#11182A] p-1 rounded-xl border border-[#273249]">
+          {/* Zoom Controls */}
+          <div className="flex items-center gap-1 bg-[#161B26] p-0.5 rounded-[2px] border border-[#262F3E]">
             <button
               onClick={handleZoomIn}
-              className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="p-1 rounded text-slate-400 hover:text-white hover:bg-[#1F2636] transition-colors"
               title="Zoom In"
             >
-              <ZoomIn className="h-4 w-4" />
+              <ZoomIn className="h-3.5 w-3.5" />
             </button>
-            <span className="font-mono text-[10px] text-slate-400 px-1">{Math.round(zoom * 100)}%</span>
+            <span className="text-[10px] text-slate-400 px-1">{Math.round(zoom * 100)}%</span>
             <button
               onClick={handleZoomOut}
-              className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="p-1 rounded text-slate-400 hover:text-white hover:bg-[#1F2636] transition-colors"
               title="Zoom Out"
             >
-              <ZoomOut className="h-4 w-4" />
+              <ZoomOut className="h-3.5 w-3.5" />
             </button>
             <button
               onClick={handleResetZoom}
-              className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="p-1 rounded text-slate-400 hover:text-white hover:bg-[#1F2636] transition-colors"
               title="Reset View"
             >
-              <Maximize2 className="h-4 w-4" />
+              <Maximize2 className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -221,14 +257,15 @@ export const GraphCanvas: React.FC = () => {
             transition: isDragging ? 'none' : 'transform 0.1s ease-out',
           }}
         >
-          {/* Background Grid Pattern */}
+          {/* Technical Blueprint Coordinate Grid */}
           <defs>
-            <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#172036" strokeWidth="0.8" />
+            <pattern id="forensicGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#161B26" strokeWidth="0.8" />
+              <circle cx="0" cy="0" r="1" fill="#262F3E" />
             </pattern>
-            {/* Arrow marker for edges */}
+            {/* Arrowhead marker for causal vectors */}
             <marker
-              id="arrow"
+              id="vectorArrow"
               viewBox="0 0 10 10"
               refX="18"
               refY="5"
@@ -236,43 +273,48 @@ export const GraphCanvas: React.FC = () => {
               markerHeight="6"
               orient="auto-start-reverse"
             >
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B" />
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#3B82F6" />
             </marker>
           </defs>
-          <rect width="1000%" height="1000%" fill="url(#grid)" />
+          <rect width="1000%" height="1000%" fill="url(#forensicGrid)" />
 
-          {/* Render Edges */}
+          {/* Render Causal Edges */}
           {edges.map((edge) => {
             const sourceNode = nodes.find((n) => n.id === edge.source);
             const targetNode = nodes.find((n) => n.id === edge.target);
             if (!sourceNode || !targetNode) return null;
 
-            const isHighlighted =
+            const isConnectedToSelected =
               selectedNode &&
               (selectedNode.id === sourceNode.id || selectedNode.id === targetNode.id);
 
-            const strokeColor = isHighlighted ? getEdgeColor(edge.type) : '#273249';
+            const isInBlastRadius =
+              blastRadiusNodes.has(sourceNode.id) && blastRadiusNodes.has(targetNode.id);
+
+            const strokeColor = isConnectedToSelected || isInBlastRadius
+              ? getEdgeColor(edge.type)
+              : '#1F2636';
 
             return (
-              <g key={edge.id} className="transition-all duration-200">
+              <g key={edge.id} className="transition-all duration-150">
                 <line
                   x1={sourceNode.x + 90}
                   y1={sourceNode.y + 35}
                   x2={targetNode.x + 90}
                   y2={targetNode.y + 35}
                   stroke={strokeColor}
-                  strokeWidth={isHighlighted ? 2.5 : 1.5}
-                  strokeDasharray={edge.type === 'contradicts' ? '4 4' : 'none'}
+                  strokeWidth={isConnectedToSelected ? 2.5 : isInBlastRadius ? 2 : 1}
+                  strokeDasharray={edge.type === 'contradicts' ? '4 3' : 'none'}
                 />
                 {edge.label && (
                   <text
                     x={(sourceNode.x + targetNode.x) / 2 + 90}
-                    y={(sourceNode.y + targetNode.y) / 2 + 30}
-                    fill={isHighlighted ? strokeColor : '#64748B'}
+                    y={(sourceNode.y + targetNode.y) / 2 + 28}
+                    fill={isConnectedToSelected ? strokeColor : '#475569'}
                     fontSize="9"
                     fontFamily="monospace"
                     textAnchor="middle"
-                    className="font-bold"
+                    className="font-bold uppercase tracking-wider"
                   >
                     {edge.label}
                   </text>
@@ -284,6 +326,7 @@ export const GraphCanvas: React.FC = () => {
           {/* Render Nodes */}
           {filteredNodes.map((node) => {
             const isSelected = selectedNode?.id === node.id;
+            const isInBlast = blastRadiusNodes.has(node.id);
             const style = getNodeColor(node.type);
 
             return (
@@ -296,50 +339,65 @@ export const GraphCanvas: React.FC = () => {
                 }}
                 className="cursor-pointer group"
               >
+                {/* Blast Radius Halo Indicator */}
+                {isInBlast && (
+                  <rect
+                    x="-4"
+                    y="-4"
+                    width="188"
+                    height="78"
+                    rx="4"
+                    fill="none"
+                    stroke={isSelected ? '#F59E0B' : '#3B82F6'}
+                    strokeWidth="1.5"
+                    strokeDasharray={isSelected ? 'none' : '3 3'}
+                    opacity={isSelected ? 1 : 0.6}
+                  />
+                )}
+
                 {/* Node Box */}
                 <rect
                   width="180"
                   height="70"
-                  rx="12"
-                  fill="#11182A"
-                  stroke={isSelected ? '#22D3EE' : style.border}
-                  strokeWidth={isSelected ? 3 : 1.5}
-                  filter={isSelected ? 'drop-shadow(0 0 10px rgba(34, 211, 238, 0.4))' : 'none'}
-                  className="transition-all duration-150"
+                  rx="3"
+                  fill="#131720"
+                  stroke={isSelected ? '#F59E0B' : style.border}
+                  strokeWidth={isSelected ? 2 : 1}
+                  className="transition-colors"
                 />
 
                 {/* Left accent bar */}
-                <rect width="6" height="70" rx="3" fill={style.bg} />
+                <rect width="4" height="70" rx="1" fill={style.bg} />
 
-                {/* Type Badge */}
+                {/* Type Badge Tag */}
                 <text
-                  x="16"
-                  y="22"
+                  x="14"
+                  y="20"
                   fill={style.bg}
-                  fontSize="9"
+                  fontSize="8.5"
                   fontFamily="monospace"
                   fontWeight="bold"
                   letterSpacing="1"
                 >
-                  {style.label.toUpperCase()}
+                  [{style.label.toUpperCase()}]
                 </text>
 
                 {/* Label */}
                 <text
-                  x="16"
-                  y="42"
+                  x="14"
+                  y="38"
                   fill="#F8FAFC"
                   fontSize="11"
                   fontWeight="600"
-                  className="truncate"
+                  fontFamily="sans-serif"
                 >
                   {node.label.length > 22 ? `${node.label.substring(0, 20)}...` : node.label}
                 </text>
 
-                {/* Subtitle */}
+                {/* Subtitle / Metadata */}
                 {node.subtitle && (
-                  <text x="16" y="58" fill="#94A3B8" fontSize="9">
-                    {node.subtitle.length > 26 ? `${node.subtitle.substring(0, 24)}...` : node.subtitle}
+                  <text x="14" y="54" fill="#94A3B8" fontSize="8.5" fontFamily="monospace">
+                    {node.subtitle.length > 25 ? `${node.subtitle.substring(0, 23)}...` : node.subtitle}
                   </text>
                 )}
               </g>
@@ -347,60 +405,71 @@ export const GraphCanvas: React.FC = () => {
           })}
         </svg>
 
-        {/* Graph Legend Overlay */}
-        <div className="absolute bottom-4 left-4 p-3 rounded-xl bg-[#0D1222]/90 border border-[#273249] backdrop-blur text-xs space-y-2 z-10 shadow-xl max-w-xs hidden sm:block">
-          <span className="font-mono text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
-            Archaeology Relationship Legend
+        {/* Legend Overlay */}
+        <div className="absolute bottom-3 left-3 p-3 rounded-[3px] bg-[#11151D]/95 border border-[#262F3E] text-[10px] space-y-1.5 z-10 shadow-xl max-w-xs hidden sm:block">
+          <span className="font-bold text-slate-400 uppercase tracking-wider block">
+            Causal Lineage Vector Legend
           </span>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
             <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[#8B5CF6]" />
-              <span className="text-slate-300">Decision Node</span>
+              <span className="h-2 w-2 rounded-[2px] bg-[#F59E0B]" />
+              <span className="text-slate-300">Decision Record</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[#22D3EE]" />
-              <span className="text-slate-300">Empirical Evidence</span>
+              <span className="h-2 w-2 rounded-[2px] bg-[#10B981]" />
+              <span className="text-slate-300">Empirical Proof</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[#F59E0B]" />
-              <span className="text-slate-300">Active Assumption</span>
+              <span className="h-2 w-2 rounded-[2px] bg-[#FBBF24]" />
+              <span className="text-slate-300">Active Axiom</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[#EF4444]" />
-              <span className="text-slate-300">Contradiction / Risk</span>
+              <span className="h-2 w-2 rounded-[2px] bg-[#F43F5E]" />
+              <span className="text-slate-300">Fault / Contradiction</span>
             </div>
           </div>
         </div>
 
-        {/* Selected Node Details Drawer / Side Panel */}
+        {/* Selected Node Details Drawer */}
         {selectedNode && (
-          <div className="absolute top-4 right-4 w-80 max-h-[90%] rounded-2xl bg-[#0D1222]/95 border border-[#273249] shadow-2xl p-4 text-xs space-y-3 z-10 overflow-y-auto backdrop-blur">
-            <div className="flex items-start justify-between pb-2 border-b border-[#273249]">
+          <div className="absolute top-3 right-3 w-80 max-h-[92%] rounded-[4px] bg-[#131720]/95 border border-[#262F3E] shadow-2xl p-3.5 text-xs space-y-3 z-10 overflow-y-auto backdrop-blur">
+            <div className="flex items-start justify-between pb-2 border-b border-[#262F3E]">
               <div>
-                <span className="font-mono text-[10px] uppercase text-cyan-400 font-bold">
-                  {selectedNode.type}
+                <span className="text-[10px] uppercase text-amber-400 font-bold tracking-wider">
+                  [{selectedNode.type.toUpperCase()}] SPECIMEN
                 </span>
-                <h4 className="text-sm font-bold text-slate-100 mt-0.5">{selectedNode.label}</h4>
+                <h4 className="text-xs font-bold text-slate-100 font-sans mt-0.5">{selectedNode.label}</h4>
               </div>
               <button
                 onClick={() => setSelectedNode(null)}
                 className="p-1 text-slate-400 hover:text-white"
               >
-                <X className="h-4 w-4" />
+                <X className="h-3.5 w-3.5" />
               </button>
             </div>
 
             {selectedNode.subtitle && (
-              <p className="text-xs text-slate-300 bg-[#11182A] p-2.5 rounded-lg border border-[#273249]">
+              <p className="text-[11px] text-slate-300 bg-[#161B26] p-2.5 rounded-[2px] border border-[#262F3E] leading-relaxed">
                 {selectedNode.subtitle}
               </p>
             )}
 
-            <div>
-              <span className="font-mono text-[10px] uppercase text-slate-400 block mb-1.5 font-bold">
-                Connected Relationships ({selectedNodeEdges.length})
+            {/* Blast Radius Impact Metric */}
+            <div className="p-2.5 rounded-[2px] bg-[#161B26] border border-[#262F3E] space-y-1">
+              <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                Blast Propagation Reach
               </span>
-              <div className="space-y-1.5">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-base font-bold text-amber-400">{blastRadiusNodes.size}</span>
+                <span className="text-slate-400 text-[10px]">nodes reachable within {blastDepth} hops</span>
+              </div>
+            </div>
+
+            <div>
+              <span className="text-[10px] uppercase text-slate-400 block mb-1 font-bold">
+                Causal Relationships ({selectedNodeEdges.length})
+              </span>
+              <div className="space-y-1 max-h-36 overflow-y-auto">
                 {selectedNodeEdges.map((edge) => {
                   const isSource = edge.source === selectedNode.id;
                   const otherNodeId = isSource ? edge.target : edge.source;
@@ -409,11 +478,11 @@ export const GraphCanvas: React.FC = () => {
                   return (
                     <div
                       key={edge.id}
-                      className="p-2 rounded-lg bg-[#11182A] border border-[#273249] flex items-center justify-between text-[11px]"
+                      className="p-2 rounded-[2px] bg-[#161B26] border border-[#262F3E] flex items-center justify-between text-[10px]"
                     >
                       <div className="truncate">
-                        <span className="font-mono text-cyan-400 mr-1.5 uppercase text-[9px] font-bold">
-                          {edge.label || edge.type}
+                        <span className="text-amber-400 mr-1 font-bold">
+                          {edge.label || edge.type} &rarr;
                         </span>
                         <span className="text-slate-200">{otherNode?.label}</span>
                       </div>
@@ -423,7 +492,7 @@ export const GraphCanvas: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-2 border-t border-[#273249]">
+            <div className="pt-2 border-t border-[#262F3E]">
               <Button
                 variant="outline"
                 size="sm"
@@ -436,7 +505,7 @@ export const GraphCanvas: React.FC = () => {
                   }
                 }}
               >
-                Inspect Full Document Records
+                Inspect Primary Dossier &rarr;
               </Button>
             </div>
           </div>
