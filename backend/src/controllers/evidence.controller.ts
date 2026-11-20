@@ -481,10 +481,17 @@ export class EvidenceController {
 
       const fileStream = await this.storageService.getFileStream(doc.storage_path);
 
+      const rawFileName = doc.file_name || 'evidence_artifact';
+      const sanitizedFileName =
+        rawFileName
+          .replace(/[/\\?%*:|"<>]/g, '_')
+          .replace(/[\r\n\0]/g, '')
+          .trim() || 'evidence_artifact';
+
       res.setHeader('Content-Type', doc.mime_type);
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="${encodeURIComponent(doc.file_name)}"`
+        `attachment; filename="${sanitizedFileName}"; filename*=UTF-8''${encodeURIComponent(sanitizedFileName)}`
       );
       res.setHeader('Content-Length', doc.file_size_bytes);
 

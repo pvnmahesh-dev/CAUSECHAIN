@@ -23,7 +23,9 @@
     "test:eval": "tsx src/tests/verifyLlmEvaluation.ts",
     "test:eval:live": "tsx src/tests/evals/runLiveBenchmark.ts",
     "test:projects": "tsx src/tests/verifyProjectDiscovery.ts",
-    "test:security": "tsx src/tests/verifyProductionSecurity.ts"
+    "test:security": "tsx src/tests/verifyProductionSecurity.ts",
+    "test:security-closure": "tsx src/tests/verifySecurityClosure.ts",
+    "test:evidence": "tsx src/tests/verifyEvidenceSecurity.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

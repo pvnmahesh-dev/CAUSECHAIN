@@ -40,7 +40,7 @@ coverage/
 .cache/
 tmp/
 temp/
-storage/
-backend/storage/
+/storage/
+/backend/storage/
 
 

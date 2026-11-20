@@ -38,6 +38,9 @@ export const createApp = (options: AppOptions = {}): Express => {
     app.set('trust proxy', false);
   }
 
+  // CORS Allowed Origins (Explicit allowed origins for credentialed sessions)
+  const allowedOrigins = getAllowedOrigins(effectiveEnv, effectiveCorsOrigin);
+
   // Security Headers
   app.use(
     helmet({
@@ -47,7 +50,7 @@ export const createApp = (options: AppOptions = {}): Express => {
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", 'data:', 'https:'],
-          connectSrc: ["'self'"],
+          connectSrc: ["'self'", ...allowedOrigins],
           frameAncestors: ["'none'"],
           objectSrc: ["'none'"],
         },
@@ -64,8 +67,7 @@ export const createApp = (options: AppOptions = {}): Express => {
     })
   );
 
-  // CORS Configuration (Explicit allowed origins for credentialed sessions)
-  const allowedOrigins = getAllowedOrigins(effectiveEnv, effectiveCorsOrigin);
+  // CORS Configuration
   app.use(
     cors({
       origin: allowedOrigins,

@@ -36,6 +36,77 @@ export function resolveDatabaseUrl(
         'FATAL: DATABASE_URL environment variable is required and cannot be empty in production.'
       );
     }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new Error('FATAL: Malformed DATABASE_URL format in production.');
+    }
+
+    if (parsed.protocol !== 'postgresql:' && parsed.protocol !== 'postgres:') {
+      throw new Error(
+        `FATAL: Invalid database protocol '${parsed.protocol}'. Only 'postgresql:' and 'postgres:' are permitted.`
+      );
+    }
+
+    // 1. Mandatory TLS in production (sslmode=require, verify-ca, or verify-full)
+    const sslmode = (parsed.searchParams.get('sslmode') || '').toLowerCase().trim();
+    const validSslModes = ['require', 'verify-ca', 'verify-full'];
+    if (!sslmode || !validSslModes.includes(sslmode)) {
+      throw new Error(
+        `FATAL: Insecure PostgreSQL connection. Production DATABASE_URL must enforce TLS via sslmode=require, sslmode=verify-ca, or sslmode=verify-full. Found: '${sslmode || 'none'}'.`
+      );
+    }
+
+    // 2. Prohibition of Insecure Certificate Bypasses
+    const insecureBypasses = [
+      'sslaccept=accept_invalid_certs',
+      'rejectunauthorized=false',
+      'sslrootcert=none',
+    ];
+    const fullSearch = parsed.search.toLowerCase();
+    for (const bypass of insecureBypasses) {
+      if (fullSearch.includes(bypass)) {
+        throw new Error(
+          `FATAL: Insecure TLS bypass detected in DATABASE_URL ('${bypass}'). Certificate validation bypasses are strictly prohibited in production.`
+        );
+      }
+    }
+
+    // 3. Application Least-Privilege Role vs Superuser Enforcement
+    const username = decodeURIComponent(parsed.username || '').toLowerCase().trim();
+    const disallowedSuperusers = ['postgres', 'root', 'superuser'];
+    if (disallowedSuperusers.includes(username)) {
+      if (process.env.ALLOW_SUPERUSER_DB !== 'true') {
+        throw new Error(
+          `FATAL: Production DATABASE_URL must use a dedicated least-privilege application user (e.g. 'causechain_app'), not the default superuser ('${username}'). Set ALLOW_SUPERUSER_DB=true only for emergency break-glass procedures.`
+        );
+      }
+    }
+  }
+  return url;
+}
+
+export function resolveMigrationDatabaseUrl(
+  rawUrl: string | undefined = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL,
+  nodeEnv: string = process.env.NODE_ENV || 'development'
+): string | undefined {
+  const url = rawUrl?.trim();
+  if (nodeEnv === 'production' && url) {
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new Error('FATAL: Malformed MIGRATION_DATABASE_URL format in production.');
+    }
+    const sslmode = (parsed.searchParams.get('sslmode') || '').toLowerCase().trim();
+    const validSslModes = ['require', 'verify-ca', 'verify-full'];
+    if (!sslmode || !validSslModes.includes(sslmode)) {
+      throw new Error(
+        `FATAL: Production MIGRATION_DATABASE_URL must enforce TLS via sslmode=require, sslmode=verify-ca, or sslmode=verify-full.`
+      );
+    }
   }
   return url;
 }
@@ -50,6 +121,61 @@ export function resolveMongoUri(
       throw new Error(
         'FATAL: MONGODB_URI environment variable is required and cannot be empty in production.'
       );
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(uri);
+    } catch {
+      throw new Error('FATAL: Malformed MONGODB_URI format in production.');
+    }
+
+    if (parsed.protocol !== 'mongodb:' && parsed.protocol !== 'mongodb+srv:') {
+      throw new Error(
+        `FATAL: Invalid MongoDB protocol '${parsed.protocol}'. Only 'mongodb:' and 'mongodb+srv:' are permitted.`
+      );
+    }
+
+    // 1. Mandatory Authentication (Username & Password)
+    const username = decodeURIComponent(parsed.username || '').trim();
+    const password = decodeURIComponent(parsed.password || '').trim();
+    if (!username || !password) {
+      throw new Error(
+        'FATAL: Anonymous MongoDB connections are strictly prohibited in production. MONGODB_URI must contain authenticated credentials.'
+      );
+    }
+
+    // 2. Mandatory TLS Enforcement
+    const isSrv = parsed.protocol === 'mongodb+srv:';
+    const tlsParam = (parsed.searchParams.get('tls') || parsed.searchParams.get('ssl') || '').toLowerCase().trim();
+    if (!isSrv) {
+      if (tlsParam !== 'true') {
+        throw new Error(
+          'FATAL: Insecure MongoDB connection. Production MONGODB_URI must enforce TLS via tls=true or ssl=true.'
+        );
+      }
+    } else {
+      if (tlsParam === 'false') {
+        throw new Error(
+          'FATAL: Explicitly disabling TLS on mongodb+srv connection is strictly prohibited in production.'
+        );
+      }
+    }
+
+    // 3. Insecure TLS Bypass Prohibition
+    const insecureBypasses = [
+      'tlsinsecure=true',
+      'tlsallowinvalidcertificates=true',
+      'sslvalidate=false',
+      'tlsallowinvalidhostnames=true',
+    ];
+    const fullSearch = parsed.search.toLowerCase();
+    for (const bypass of insecureBypasses) {
+      if (fullSearch.includes(bypass)) {
+        throw new Error(
+          `FATAL: Insecure TLS bypass detected in MONGODB_URI ('${bypass}'). Certificate validation bypasses are strictly prohibited in production.`
+        );
+      }
     }
   }
   return uri;

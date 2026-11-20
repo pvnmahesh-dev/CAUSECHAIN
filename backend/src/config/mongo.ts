@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import path from 'path';
+import { resolveMongoUri } from './env';
 
 // Ensure environment variables are loaded
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -15,17 +16,8 @@ export function getMongoUri(): string {
       'mongodb://127.0.0.1:27017/causechain_test'
     );
   }
-  if (process.env.NODE_ENV === 'production') {
-    const uri = process.env.MONGODB_URI?.trim();
-    if (!uri) {
-      throw new Error('FATAL: MONGODB_URI environment variable is required in production.');
-    }
-    return uri;
-  }
-  return (
-    process.env.MONGODB_URI ||
-    'mongodb://127.0.0.1:27017/causechain_dev'
-  );
+  return resolveMongoUri(process.env.MONGODB_URI, process.env.NODE_ENV || 'development') ||
+    'mongodb://127.0.0.1:27017/causechain_dev';
 }
 
 /**
@@ -56,7 +48,10 @@ export async function connectMongo(customUri?: string): Promise<typeof mongoose>
 
     return conn;
   } catch (err: any) {
-    console.error(`[MongoDB Error] Failed to connect: ${err.message}`);
+    const sanitizedMsg = err.message
+      ? err.message.replace(/\/\/[^@]+@/, '//***:***@')
+      : 'Connection failed';
+    console.error(`[MongoDB Error] Failed to connect: ${sanitizedMsg}`);
     throw err;
   }
 }

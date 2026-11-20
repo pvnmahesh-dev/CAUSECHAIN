@@ -11,14 +11,13 @@
  */
 
 import assert from 'assert';
-import express, { Request, Response, NextFunction } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import http from 'http';
 import {
   resolveDatabaseUrl,
   resolveMongoUri,
   resolveCorsOrigin,
   resolveTrustProxy,
-  MIN_JWT_SECRET_LENGTH,
 } from '../config/env';
 import { errorHandler } from '../middleware/errorHandler';
 import { aiCouncilRateLimiter } from '../middleware/rateLimiter';
@@ -31,11 +30,6 @@ function pass(name: string, detail: string = '') {
   totalTests++;
   passedTests++;
   console.log(`✅ PASS - ${name}${detail ? ` (${detail})` : ''}`);
-}
-
-function fail(name: string, detail: string = '') {
-  totalTests++;
-  console.error(`❌ FAIL - ${name}${detail ? ` (${detail})` : ''}`);
 }
 
 async function runSecuritySuite() {

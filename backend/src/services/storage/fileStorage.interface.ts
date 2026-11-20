@@ -104,3 +104,44 @@ export interface IFileStorageService {
    */
   getStorageRoot(): string;
 }
+
+export class FileSignatureMismatchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FileSignatureMismatchError';
+  }
+}
+
+export class FileSecurityViolationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FileSecurityViolationError';
+  }
+}
+
+/**
+ * Cloud Storage Abstraction Interface (prepared for S3/GCS/Azure Blob migration)
+ */
+export interface CloudStorageConfig {
+  bucket: string;
+  region: string;
+  prefix?: string;
+  endpoint?: string;
+  serverSideEncryption?: 'AES256' | 'aws:kms';
+}
+
+export interface CloudObjectMetadata {
+  key: string;
+  checksumSha256: string;
+  contentLength: number;
+  contentType: string;
+  lastModified?: Date;
+}
+
+export interface ICloudStorageAdapter {
+  uploadObject(key: string, stream: NodeJS.ReadableStream, metadata: Record<string, string>): Promise<string>;
+  getObjectStream(key: string): Promise<Readable>;
+  deleteObject(key: string): Promise<void>;
+  headObject(key: string): Promise<CloudObjectMetadata | null>;
+  generatePresignedDownloadUrl(key: string, expiresInSeconds: number): Promise<string>;
+}

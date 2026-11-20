@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import dotenv from 'dotenv';
 import path from 'path';
+import { resolveDatabaseUrl } from './env';
 
 // Load environment variables
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
@@ -18,11 +19,7 @@ const isTestEnv =
 
 const activeDatabaseUrl = isTestEnv
   ? (process.env.TEST_DATABASE_URL || process.env.DATABASE_URL?.replace('/causechain_dev', '/causechain_test'))
-  : process.env.DATABASE_URL;
-
-if (process.env.NODE_ENV === 'production' && !activeDatabaseUrl) {
-  throw new Error('FATAL: DATABASE_URL environment variable is required in production.');
-}
+  : resolveDatabaseUrl(process.env.DATABASE_URL, process.env.NODE_ENV || 'development');
 
 export const prisma: PrismaClient =
   global.__causechain_prisma__ ||

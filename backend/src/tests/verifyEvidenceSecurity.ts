@@ -1259,4 +1259,15 @@ export async function runEvidenceSecurityVerificationSuite(): Promise<boolean> {
     }
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+
+  return failedTests === 0;
+}
+
+if (require.main === module) {
+  runEvidenceSecurityVerificationSuite()
+    .then((success) => process.exit(success ? 0 : 1))
+    .catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
 }
