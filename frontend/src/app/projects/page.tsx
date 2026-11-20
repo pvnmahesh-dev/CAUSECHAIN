@@ -10,37 +10,57 @@ import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { DEMO_PROJECTS } from '@/data/mockData';
 import { Project } from '@/types';
-import { Search, Plus, FolderGit2, LayoutGrid, List, ArrowRight, ShieldCheck, GitPullRequestDraft, Archive } from 'lucide-react';
+import { Search, Plus, FolderGit2, LayoutGrid, List, ArrowRight, ShieldCheck, GitPullRequestDraft, Archive, Loader2 } from 'lucide-react';
 import { fetchProjects } from '@/services/api';
+import { useAuth } from '@/lib/auth/authContext';
 
 export default function ProjectsPage() {
   const router = useRouter();
-  const [projects, setProjects] = useState<Project[]>(DEMO_PROJECTS);
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const [projects, setProjects] = useState<Project[]>([]);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [sortBy, setSortBy] = useState<'activity' | 'decisions' | 'health'>('activity');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLiveSource, setIsLiveSource] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
     async function loadProjects() {
-      try {
-        const liveProjs = await fetchProjects();
-        if (isMounted && liveProjs && liveProjs.length > 0) {
-          setProjects(liveProjs);
-          setIsLiveSource(true);
+      if (authLoading) return;
+
+      setIsLoading(true);
+      if (isAuthenticated) {
+        try {
+          const liveProjs = await fetchProjects();
+          if (isMounted) {
+            setProjects(liveProjs);
+            setIsLiveSource(true);
+          }
+        } catch (err) {
+          console.error('Failed to fetch authenticated projects:', err);
+          if (isMounted) {
+            setProjects([]);
+            setIsLiveSource(true);
+          }
         }
-      } catch {
-        // Fallback to DEMO_PROJECTS
+      } else {
+        if (isMounted) {
+          setProjects(DEMO_PROJECTS);
+          setIsLiveSource(false);
+        }
+      }
+      if (isMounted) {
+        setIsLoading(false);
       }
     }
     loadProjects();
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isAuthenticated, authLoading]);
 
   const categories = ['all', 'Database & Search', 'Security & Auth', 'AI Platform', 'Data Pipeline'];
 
@@ -178,8 +198,45 @@ export default function ProjectsPage() {
           </div>
         </div>
 
-        {/* Workspace Display: Grid vs Table */}
-        {viewMode === 'grid' ? (
+        {/* Workspace Display: Loading, Empty State, or Grid vs Table */}
+        {isLoading ? (
+          <div className="p-12 text-center border border-[#262F3E] rounded-[3px] bg-[#131720]">
+            <Loader2 className="h-6 w-6 text-amber-400 animate-spin mx-auto mb-2" />
+            <p className="text-xs text-slate-300">Querying authorized workspaces from PostgreSQL...</p>
+          </div>
+        ) : filteredProjects.length === 0 ? (
+          <div className="p-8 text-center border border-[#262F3E] rounded-[3px] bg-[#131720]">
+            <FolderGit2 className="h-10 w-10 text-slate-500 mx-auto mb-3" />
+            <h3 className="text-sm font-semibold text-slate-200">No Architectural Workspaces Found</h3>
+            <p className="text-xs text-slate-400 max-w-md mx-auto mt-1 mb-4">
+              {isLiveSource
+                ? 'No workspaces are currently associated with your account in the PostgreSQL registry. Initialize a new bounded context to begin recording decisions and evidence.'
+                : 'No demo workspaces matched your filter criteria.'}
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <Button
+                variant="ochre"
+                size="sm"
+                icon={<Plus className="h-3.5 w-3.5" />}
+                onClick={() => setIsModalOpen(true)}
+              >
+                Initialize Workspace
+              </Button>
+              {isLiveSource && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setProjects(DEMO_PROJECTS);
+                    setIsLiveSource(false);
+                  }}
+                >
+                  Load Demo Workspaces
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : viewMode === 'grid' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
             {filteredProjects.map((proj) => (
               <ProjectCard

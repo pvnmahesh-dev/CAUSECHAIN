@@ -21,7 +21,8 @@
     "test:ai-council": "tsx src/tests/verifyAiCouncil.ts",
     "test:gemini-live": "tsx src/tests/verifyLiveGemini.ts",
     "test:eval": "tsx src/tests/verifyLlmEvaluation.ts",
-    "test:eval:live": "tsx src/tests/evals/runLiveBenchmark.ts"
+    "test:eval:live": "tsx src/tests/evals/runLiveBenchmark.ts",
+    "test:projects": "tsx src/tests/verifyProjectDiscovery.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

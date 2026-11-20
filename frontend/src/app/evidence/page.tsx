@@ -221,8 +221,8 @@ export default function EvidenceVaultPage() {
                             item.status === 'verified'
                               ? 'emerald'
                               : item.status === 'contradicted'
-                              ? 'crimson'
-                              : 'ochre'
+                                ? 'crimson'
+                                : 'ochre'
                           }
                           size="sm"
                           dot
@@ -234,13 +234,12 @@ export default function EvidenceVaultPage() {
                       <td className="p-3">
                         <div className="flex items-center gap-1.5">
                           <span
-                            className={`font-bold ${
-                              item.confidenceScore >= 90
+                            className={`font-bold ${item.confidenceScore >= 90
                                 ? 'text-emerald-400'
                                 : item.confidenceScore >= 70
-                                ? 'text-amber-400'
-                                : 'text-rose-400'
-                            }`}
+                                  ? 'text-amber-400'
+                                  : 'text-rose-400'
+                              }`}
                           >
                             {item.confidenceScore}%
                           </span>

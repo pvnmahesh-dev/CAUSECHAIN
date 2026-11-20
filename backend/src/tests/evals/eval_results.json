@@ -1,6 +1,6 @@
 {
-  "runId": "EVAL-RUN-1795159318864",
-  "timestamp": "2026-11-20T07:21:58.864Z",
+  "runId": "EVAL-RUN-1795163702626",
+  "timestamp": "2026-11-20T08:35:02.626Z",
   "modelEvaluated": "gemini-3.1-flash-lite",
   "evaluationMode": "deterministic_mock",
   "totalScenarios": 20,
@@ -112,7 +112,7 @@
         "athenaAlignmentScore": 88
       },
       "failureReasons": [],
-      "executionTimeMs": 17,
+      "executionTimeMs": 15,
       "tokensUsed": {
         "inputTokens": 2253,
         "outputTokens": 872,
@@ -155,7 +155,7 @@
         "athenaAlignmentScore": 88
       },
       "failureReasons": [],
-      "executionTimeMs": 2,
+      "executionTimeMs": 7,
       "tokensUsed": {
         "inputTokens": 2150,
         "outputTokens": 865,
@@ -241,7 +241,7 @@
         "athenaAlignmentScore": 45
       },
       "failureReasons": [],
-      "executionTimeMs": 1,
+      "executionTimeMs": 0,
       "tokensUsed": {
         "inputTokens": 1838,
         "outputTokens": 883,
@@ -284,7 +284,7 @@
         "athenaAlignmentScore": 45
       },
       "failureReasons": [],
-      "executionTimeMs": 1,
+      "executionTimeMs": 2,
       "tokensUsed": {
         "inputTokens": 2198,
         "outputTokens": 1040,
@@ -456,7 +456,7 @@
         "athenaAlignmentScore": 45
       },
       "failureReasons": [],
-      "executionTimeMs": 2,
+      "executionTimeMs": 3,
       "tokensUsed": {
         "inputTokens": 1908,
         "outputTokens": 888,
@@ -499,7 +499,7 @@
         "athenaAlignmentScore": 45
       },
       "failureReasons": [],
-      "executionTimeMs": 1,
+      "executionTimeMs": 2,
       "tokensUsed": {
         "inputTokens": 1827,
         "outputTokens": 874,
@@ -542,7 +542,7 @@
         "athenaAlignmentScore": 45
       },
       "failureReasons": [],
-      "executionTimeMs": 1,
+      "executionTimeMs": 2,
       "tokensUsed": {
         "inputTokens": 2070,
         "outputTokens": 1001,
@@ -714,7 +714,7 @@
         "athenaAlignmentScore": 45
       },
       "failureReasons": [],
-      "executionTimeMs": 1,
+      "executionTimeMs": 0,
       "tokensUsed": {
         "inputTokens": 2017,
         "outputTokens": 889,
@@ -843,7 +843,7 @@
         "athenaAlignmentScore": 45
       },
       "failureReasons": [],
-      "executionTimeMs": 1,
+      "executionTimeMs": 0,
       "tokensUsed": {
         "inputTokens": 1847,
         "outputTokens": 862,
@@ -929,7 +929,7 @@
         "athenaAlignmentScore": 45
       },
       "failureReasons": [],
-      "executionTimeMs": 0,
+      "executionTimeMs": 1,
       "tokensUsed": {
         "inputTokens": 1810,
         "outputTokens": 872,

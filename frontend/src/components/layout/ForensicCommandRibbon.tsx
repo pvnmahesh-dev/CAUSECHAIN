@@ -61,7 +61,7 @@ export const ForensicCommandRibbon: React.FC<ForensicCommandRibbonProps> = ({ on
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'offline'>('checking');
   const [projects, setProjects] = useState<Project[]>(DEMO_PROJECTS);
-  const [selectedProject, setSelectedProject] = useState<Project>(DEMO_PROJECTS[0]);
+  const [selectedProject, setSelectedProject] = useState<Project | null>(DEMO_PROJECTS[0] || null);
 
   const workspaceRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -84,23 +84,35 @@ export const ForensicCommandRibbon: React.FC<ForensicCommandRibbonProps> = ({ on
     };
   }, []);
 
-  // Load live projects if available
+  // Load live projects if authenticated
   useEffect(() => {
     let isMounted = true;
-    fetchProjects()
-      .then((projs) => {
-        if (isMounted && projs && projs.length > 0) {
-          setProjects(projs);
-          setSelectedProject(projs[0]);
-        }
-      })
-      .catch(() => {
-        // Fallback to DEMO_PROJECTS
-      });
+    if (isAuthenticated) {
+      fetchProjects()
+        .then((projs) => {
+          if (isMounted) {
+            setProjects(projs);
+            if (projs && projs.length > 0) {
+              setSelectedProject(projs[0]);
+            } else {
+              setSelectedProject(null);
+            }
+          }
+        })
+        .catch(() => {
+          if (isMounted) {
+            setProjects([]);
+            setSelectedProject(null);
+          }
+        });
+    } else {
+      setProjects(DEMO_PROJECTS);
+      setSelectedProject(DEMO_PROJECTS[0]);
+    }
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isAuthenticated]);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -240,7 +252,7 @@ export const ForensicCommandRibbon: React.FC<ForensicCommandRibbonProps> = ({ on
               aria-haspopup="true"
             >
               <FolderGit2 className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-              <span className="truncate max-w-[180px] font-medium">{selectedProject.name}</span>
+              <span className="truncate max-w-[180px] font-medium">{selectedProject?.name || 'Select Workspace'}</span>
               <ChevronDown className="h-3 w-3 text-slate-400 shrink-0" />
             </button>
 
@@ -250,28 +262,34 @@ export const ForensicCommandRibbon: React.FC<ForensicCommandRibbonProps> = ({ on
                   Active Architectural Workspaces
                 </div>
                 <div className="py-1 max-h-60 overflow-y-auto space-y-0.5">
-                  {projects.map((proj) => (
-                    <button
-                      key={proj.id}
-                      onClick={() => {
-                        setSelectedProject(proj);
-                        setWorkspaceDropdownOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between p-2 rounded-[2px] text-left text-xs font-mono transition-colors ${
-                        selectedProject.id === proj.id
-                          ? 'bg-amber-950/40 text-amber-300 border border-amber-800/60 font-semibold'
-                          : 'text-slate-300 hover:bg-[#1F2636]'
-                      }`}
-                    >
-                      <div className="truncate">
-                        <p className="truncate">{proj.name}</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5 truncate">{proj.category}</p>
-                      </div>
-                      <span className="text-[10px] text-slate-400 shrink-0 ml-2">
-                        {proj.decisionCount} ADRs
-                      </span>
-                    </button>
-                  ))}
+                  {projects.length === 0 ? (
+                    <div className="p-3 text-center text-slate-400 text-[10px]">
+                      No workspaces found. Initialize one to begin.
+                    </div>
+                  ) : (
+                    projects.map((proj) => (
+                      <button
+                        key={proj.id}
+                        onClick={() => {
+                          setSelectedProject(proj);
+                          setWorkspaceDropdownOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between p-2 rounded-[2px] text-left text-xs font-mono transition-colors ${
+                          selectedProject?.id === proj.id
+                            ? 'bg-amber-950/40 text-amber-300 border border-amber-800/60 font-semibold'
+                            : 'text-slate-300 hover:bg-[#1F2636]'
+                        }`}
+                      >
+                        <div className="truncate">
+                          <p className="truncate">{proj.name}</p>
+                          <p className="text-[10px] text-slate-400 mt-0.5 truncate">{proj.category}</p>
+                        </div>
+                        <span className="text-[10px] text-slate-400 shrink-0 ml-2">
+                          {proj.decisionCount} ADRs
+                        </span>
+                      </button>
+                    ))
+                  )}
                 </div>
                 <div className="p-1 border-t border-[#262F3E]">
                   <Link
@@ -513,7 +531,7 @@ export const ForensicCommandRibbon: React.FC<ForensicCommandRibbonProps> = ({ on
           </Link>
           <span className="text-slate-600">/</span>
           <span className="text-slate-400 hidden sm:inline">
-            WORKSPACE: {selectedProject.name.toUpperCase()}
+            WORKSPACE: {selectedProject ? selectedProject.name.toUpperCase() : 'NONE'}
           </span>
           <span className="text-slate-600 hidden sm:inline">/</span>
           {breadcrumbs.map((crumb, idx) => {
@@ -577,7 +595,7 @@ export const ForensicCommandRibbon: React.FC<ForensicCommandRibbonProps> = ({ on
                 Active Workspace
               </p>
               <select
-                value={selectedProject.id}
+                value={selectedProject?.id || ''}
                 onChange={(e) => {
                   const found = projects.find((p) => p.id === e.target.value);
                   if (found) setSelectedProject(found);

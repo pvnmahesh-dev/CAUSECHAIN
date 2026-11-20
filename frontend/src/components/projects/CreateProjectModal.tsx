@@ -4,7 +4,9 @@ import React, { useState } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
 import { Project } from '@/types';
-import { FolderGit2 } from 'lucide-react';
+import { FolderGit2, AlertTriangle, Loader2 } from 'lucide-react';
+import { createProject } from '@/services/api';
+import { useAuth } from '@/lib/auth/authContext';
 
 interface CreateProjectModalProps {
   isOpen: boolean;
@@ -17,43 +19,65 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   onClose,
   onCreated,
 }) => {
+  const { isAuthenticated, user } = useAuth();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Architecture & Infrastructure');
   const [tagsInput, setTagsInput] = useState('PostgreSQL, Distributed, High-Availability');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
 
-    const newProject: Project = {
-      id: `proj-${Date.now()}`,
-      name,
-      description,
-      category,
-      status: 'active',
-      owner: {
-        name: 'Alex Rivera',
-        avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100',
-      },
-      teamMembers: [
-        {
-          name: 'Alex Rivera',
-          avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100',
-          role: 'Lead Architect',
-        },
-      ],
-      decisionCount: 1,
-      evidenceCount: 0,
-      healthScore: 100,
-      lastActivity: 'Just now',
-      tags: tagsInput.split(',').map((t) => t.trim()).filter(Boolean),
-    };
+    setIsSubmitting(true);
+    setErrorMessage(null);
 
-    onCreated(newProject);
-    onClose();
-    setName('');
-    setDescription('');
+    try {
+      if (isAuthenticated) {
+        // Authenticated live creation via backend REST endpoint
+        const created = await createProject({
+          name: name.trim(),
+          description: description.trim(),
+          category,
+        });
+        onCreated(created);
+      } else {
+        // Unauthenticated demo fallback
+        const newProject: Project = {
+          id: `proj-${Date.now()}`,
+          name: name.trim(),
+          description: description.trim(),
+          category,
+          status: 'active',
+          owner: {
+            name: user?.name || 'Alex Rivera',
+            avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100',
+          },
+          teamMembers: [
+            {
+              name: user?.name || 'Alex Rivera',
+              avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100',
+              role: 'Lead Architect',
+            },
+          ],
+          decisionCount: 0,
+          evidenceCount: 0,
+          healthScore: 100,
+          lastActivity: 'Just now',
+          tags: tagsInput.split(',').map((t) => t.trim()).filter(Boolean),
+        };
+        onCreated(newProject);
+      }
+      onClose();
+      setName('');
+      setDescription('');
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Failed to initialize workspace in live database');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -65,16 +89,29 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
       maxWidth="lg"
       footer={
         <div className="flex items-center justify-end gap-2 font-mono text-xs">
-          <Button variant="outline" size="sm" onClick={onClose} type="button">
+          <Button variant="outline" size="sm" onClick={onClose} type="button" disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button variant="ochre" size="sm" onClick={handleSubmit} disabled={!name.trim()} type="submit">
-            Initialize Workspace
+          <Button
+            variant="ochre"
+            size="sm"
+            onClick={handleSubmit}
+            disabled={!name.trim() || isSubmitting}
+            type="submit"
+            icon={isSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : undefined}
+          >
+            {isSubmitting ? 'Initializing...' : 'Initialize Workspace'}
           </Button>
         </div>
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4 font-mono text-xs">
+        {errorMessage && (
+          <div className="flex items-center gap-2 p-2.5 rounded-[3px] bg-rose-950/40 border border-rose-800 text-rose-300 text-xs">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
         <div>
           <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
             Workspace Name <span className="text-amber-400">*</span>

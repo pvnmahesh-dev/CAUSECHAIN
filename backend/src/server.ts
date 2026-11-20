@@ -78,7 +78,7 @@ export const createApp = (options: AppOptions = {}): Express => {
 
 const app = createApp();
 
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV !== 'test' && require.main === module) {
   const server = app.listen(config.port, async () => {
     console.log(`[Server] CAUSECHAIN backend running at http://localhost:${config.port}`);
     console.log(`[Server] Environment: ${config.nodeEnv}`);

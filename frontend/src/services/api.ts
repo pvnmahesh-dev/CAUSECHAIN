@@ -59,6 +59,18 @@ export async function fetchProjects(): Promise<Project[]> {
   return res.data?.projects || [];
 }
 
+export async function createProject(data: {
+  name: string;
+  description?: string;
+  category?: string;
+}): Promise<Project> {
+  const res = await apiClient.post<ApiResponse<{ project: Project }>>('/api/projects', data);
+  if (!res.data?.project) {
+    throw new Error(res.message || 'Failed to initialize workspace');
+  }
+  return res.data.project;
+}
+
 // ============================================================================
 // DECISIONS API
 // ============================================================================

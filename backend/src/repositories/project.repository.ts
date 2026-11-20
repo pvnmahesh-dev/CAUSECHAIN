@@ -124,6 +124,63 @@ export class ProjectRepository {
   }
 
   /**
+   * List projects accessible to a specific user (as owner or member, or all if global admin).
+   * Fully bounded by native indexes on ownerId and (projectId, userId).
+   */
+  async findManyForUser(
+    userId: string,
+    isGlobalAdmin: boolean,
+    options: ProjectQueryOptions = {},
+    tx?: Prisma.TransactionClient
+  ): Promise<{ projects: any[]; total: number }> {
+    const client = tx || prisma;
+    const { status, category, search, skip = 0, take = 50, orderBy = { updatedAt: 'desc' } } = options;
+
+    const accessCondition: Prisma.ProjectWhereInput = isGlobalAdmin
+      ? {}
+      : {
+          OR: [
+            { ownerId: userId },
+            { members: { some: { userId } } },
+          ],
+        };
+
+    const where: Prisma.ProjectWhereInput = {
+      ...accessCondition,
+      ...(status && { status }),
+      ...(category && { category }),
+      ...(search && {
+        OR: [
+          { name: { contains: search, mode: 'insensitive' } },
+          { slug: { contains: search, mode: 'insensitive' } },
+          { description: { contains: search, mode: 'insensitive' } },
+        ],
+      }),
+    };
+
+    const [projects, total] = await Promise.all([
+      client.project.findMany({
+        where,
+        skip,
+        take,
+        orderBy,
+        include: {
+          owner: { select: { id: true, name: true, email: true, role: true, avatarUrl: true } },
+          members: {
+            include: {
+              user: { select: { id: true, name: true, email: true, role: true, avatarUrl: true } },
+            },
+          },
+          _count: { select: { decisions: true } },
+        },
+      }),
+      client.project.count({ where }),
+    ]);
+
+    return { projects, total };
+  }
+
+  /**
    * Update project fields.
    */
   async update(id: string, data: Prisma.ProjectUpdateInput, tx?: Prisma.TransactionClient): Promise<Project> {
