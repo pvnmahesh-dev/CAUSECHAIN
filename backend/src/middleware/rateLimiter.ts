@@ -151,3 +151,10 @@ export const refreshRateLimiter = new SlidingWindowRateLimiter({
   maxRequests: 30,
   keyPrefix: 'refresh',
 });
+
+// 4. AI Council Deliberation: 10 requests per 5 minutes per IP
+export const aiCouncilRateLimiter = new SlidingWindowRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  maxRequests: 10,
+  keyPrefix: 'ai-council',
+});

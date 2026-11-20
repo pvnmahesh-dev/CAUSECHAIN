@@ -25,6 +25,36 @@ export interface AppConfig {
 
 export const MIN_JWT_SECRET_LENGTH = 32;
 
+export function resolveDatabaseUrl(
+  rawUrl: string | undefined = process.env.DATABASE_URL,
+  nodeEnv: string = process.env.NODE_ENV || 'development'
+): string | undefined {
+  const url = rawUrl?.trim();
+  if (nodeEnv === 'production') {
+    if (!url || url.length === 0) {
+      throw new Error(
+        'FATAL: DATABASE_URL environment variable is required and cannot be empty in production.'
+      );
+    }
+  }
+  return url;
+}
+
+export function resolveMongoUri(
+  rawUri: string | undefined = process.env.MONGODB_URI,
+  nodeEnv: string = process.env.NODE_ENV || 'development'
+): string | undefined {
+  const uri = rawUri?.trim();
+  if (nodeEnv === 'production') {
+    if (!uri || uri.length === 0) {
+      throw new Error(
+        'FATAL: MONGODB_URI environment variable is required and cannot be empty in production.'
+      );
+    }
+  }
+  return uri;
+}
+
 // Secure 64-character high-entropy fallback exclusively for development & test environments
 const DEV_TEST_DEFAULT_JWT_SECRET =
   'causechain-dev-test-jwt-secret-minimum-32-chars-high-entropy-fixed-key-2026';
@@ -138,8 +168,8 @@ export const config: AppConfig = {
   nodeEnv,
   corsOrigin: resolveCorsOrigin(process.env.CORS_ORIGIN, nodeEnv),
   trustProxy: resolveTrustProxy(process.env.TRUST_PROXY, nodeEnv),
-  databaseUrl: process.env.DATABASE_URL,
-  mongodbUri: process.env.MONGODB_URI,
+  databaseUrl: resolveDatabaseUrl(process.env.DATABASE_URL, nodeEnv),
+  mongodbUri: resolveMongoUri(process.env.MONGODB_URI, nodeEnv),
   testMongodbUri: process.env.TEST_MONGODB_URI,
   jwtSecret: resolveJwtSecret(nodeEnv),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '15m',

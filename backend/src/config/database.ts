@@ -20,6 +20,10 @@ const activeDatabaseUrl = isTestEnv
   ? (process.env.TEST_DATABASE_URL || process.env.DATABASE_URL?.replace('/causechain_dev', '/causechain_test'))
   : process.env.DATABASE_URL;
 
+if (process.env.NODE_ENV === 'production' && !activeDatabaseUrl) {
+  throw new Error('FATAL: DATABASE_URL environment variable is required in production.');
+}
+
 export const prisma: PrismaClient =
   global.__causechain_prisma__ ||
   new PrismaClient({

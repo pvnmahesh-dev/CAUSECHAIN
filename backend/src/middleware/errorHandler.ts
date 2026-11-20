@@ -70,10 +70,16 @@ export const errorHandler = (
   // Safe logging: Never log sensitive parameters or credentials
   console.error(`[Error] [${new Date().toISOString()}] ${statusCode} - ${message} (Code: ${errorCode || 'N/A'})`);
 
+  const isProduction = process.env.NODE_ENV === 'production';
+  const sanitizedMessage =
+    isProduction && statusCode >= 500
+      ? 'An internal server error occurred.'
+      : message;
+
   res.status(statusCode).json({
     status: 'error',
     statusCode,
-    message,
+    message: sanitizedMessage,
     ...(errorCode && { code: errorCode }),
   });
 };

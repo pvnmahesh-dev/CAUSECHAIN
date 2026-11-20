@@ -15,6 +15,13 @@ export function getMongoUri(): string {
       'mongodb://127.0.0.1:27017/causechain_test'
     );
   }
+  if (process.env.NODE_ENV === 'production') {
+    const uri = process.env.MONGODB_URI?.trim();
+    if (!uri) {
+      throw new Error('FATAL: MONGODB_URI environment variable is required in production.');
+    }
+    return uri;
+  }
   return (
     process.env.MONGODB_URI ||
     'mongodb://127.0.0.1:27017/causechain_dev'

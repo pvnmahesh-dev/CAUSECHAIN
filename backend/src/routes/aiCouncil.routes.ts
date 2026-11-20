@@ -4,6 +4,7 @@ import { authenticate } from '../middleware/authenticate';
 import { requireProjectAccess, requireCapability } from '../middleware/authorizeProject';
 import { csrfGuard } from '../middleware/csrfGuard';
 import { validateUuidParam } from '../middleware/validateParams';
+import { aiCouncilRateLimiter } from '../middleware/rateLimiter';
 
 const router = Router();
 
@@ -16,6 +17,7 @@ router.post(
   requireProjectAccess(),
   requireCapability('AI_DELIBERATION_TRIGGER'),
   csrfGuard,
+  aiCouncilRateLimiter.middleware(),
   aiCouncilController.deliberate.bind(aiCouncilController)
 );
 
