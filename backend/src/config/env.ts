@@ -146,8 +146,8 @@ export const config: AppConfig = {
   jwtIssuer: process.env.JWT_ISSUER || 'causechain-auth',
   jwtAudience: process.env.JWT_AUDIENCE || 'causechain-api',
   geminiApiKey: process.env.GEMINI_API_KEY?.trim() || undefined,
-  geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
-  geminiEmbeddingModel: process.env.GEMINI_EMBEDDING_MODEL?.trim() || 'text-embedding-004',
+  geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite',
+  geminiEmbeddingModel: process.env.GEMINI_EMBEDDING_MODEL?.trim() || 'gemini-embedding-001',
   geminiTimeoutMs: parseInt(process.env.GEMINI_TIMEOUT_MS || '30000', 10),
   geminiMaxRetries: parseInt(process.env.GEMINI_MAX_RETRIES || '3', 10),
 };

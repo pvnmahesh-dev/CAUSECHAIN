@@ -14,6 +14,8 @@
  * 10. Capability-Based RBAC & Project Isolation on Council Endpoints
  */
 
+process.env.NODE_ENV = 'test';
+
 import crypto from 'crypto';
 import http from 'http';
 import { AddressInfo } from 'net';

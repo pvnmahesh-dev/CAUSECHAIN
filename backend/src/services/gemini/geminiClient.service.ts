@@ -28,13 +28,13 @@ export class LiveGeminiProvider implements IGeminiProvider {
   private maxRetries: number;
 
   constructor(apiKey?: string) {
-    const key = apiKey || config.geminiApiKey;
+    const key = apiKey !== undefined ? apiKey.trim() : config.geminiApiKey;
     if (!key) {
       throw new GeminiAuthenticationError('GEMINI_API_KEY is not configured.');
     }
     this.ai = new GoogleGenAI({ apiKey: key });
-    this.defaultModel = config.geminiModel || 'gemini-2.5-flash';
-    this.defaultEmbeddingModel = config.geminiEmbeddingModel || 'text-embedding-004';
+    this.defaultModel = config.geminiModel || 'gemini-3.1-flash-lite';
+    this.defaultEmbeddingModel = config.geminiEmbeddingModel || 'gemini-embedding-001';
     this.timeoutMs = config.geminiTimeoutMs || 30000;
     this.maxRetries = config.geminiMaxRetries || 3;
   }
@@ -51,11 +51,15 @@ export class LiveGeminiProvider implements IGeminiProvider {
         lastError = err;
         const status = err?.status || err?.statusCode || err?.code;
         const isRateLimit = status === 429 || err?.message?.includes('RESOURCE_EXHAUSTED');
-        const isTransient = isRateLimit || status >= 500 || err?.code === 'ETIMEDOUT';
+        const isTimeout = err instanceof GeminiTimeoutError || err?.code === 'GEMINI_TIMEOUT_ERROR' || err?.code === 'ETIMEDOUT';
+        const isTransient = isRateLimit || isTimeout || status >= 500;
 
         if (attempt === this.maxRetries || !isTransient) {
           if (isRateLimit) {
             throw new GeminiRateLimitError(err.message);
+          }
+          if (isTimeout) {
+            throw err instanceof GeminiTimeoutError ? err : new GeminiTimeoutError(this.timeoutMs, err.message);
           }
           throw new GeminiApiError(err.message, status, err);
         }
@@ -175,8 +179,9 @@ export class LiveGeminiProvider implements IGeminiProvider {
       const response: any = await this.ai.models.embedContent({
         model: this.defaultEmbeddingModel,
         contents: text,
+        config: { outputDimensionality: 768 },
       });
-      return response.embedding?.values || [];
+      return response.embeddings?.[0]?.values || response.embedding?.values || [];
     });
   }
 

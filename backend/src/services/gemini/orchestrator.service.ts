@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { config } from '../../config/env';
 import prisma from '../../config/database';
 import EvidenceDocumentModel from '../../models/evidenceDocument.model';
 import { AgentRole, IAgentFinding } from '../../models/aiAgentRun.model';
@@ -451,7 +452,7 @@ export class CouncilOrchestrator {
         synthesis_summary: executiveSummary,
         integrity_hash: integrityHash,
         raw_report: report,
-        model_name: 'gemini-2.5-flash',
+        model_name: config.geminiModel || 'gemini-3.1-flash-lite',
         estimated_cost_usd: estimatedCostUsd,
       });
     } catch (persistErr) {
