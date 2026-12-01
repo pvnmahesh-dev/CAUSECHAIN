@@ -25,6 +25,7 @@ import {
   defaultRefreshCoordinator,
 } from './tokenRefreshCoordinator';
 import { clearAccessToken } from './tokenManager';
+import { resolveApiUrl } from '../config/apiUrl';
 
 export interface ApiRequestOptions extends RequestInit {
   skipAuth?: boolean;
@@ -57,7 +58,7 @@ export class ApiClient {
   private coordinator: TokenRefreshCoordinator;
 
   constructor(baseUrl?: string, coordinator?: TokenRefreshCoordinator) {
-    this.baseUrl = baseUrl || (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000');
+    this.baseUrl = baseUrl || resolveApiUrl();
     this.coordinator = coordinator || defaultRefreshCoordinator;
   }
 

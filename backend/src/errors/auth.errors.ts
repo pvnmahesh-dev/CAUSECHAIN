@@ -84,3 +84,14 @@ export class ForbiddenError extends Error implements AppError {
     this.code = code;
   }
 }
+
+export class NotFoundError extends Error implements AppError {
+  public readonly statusCode = 404;
+  public readonly code: string;
+
+  constructor(message = 'Resource not found.', code = 'NOT_FOUND') {
+    super(message);
+    this.name = 'NotFoundError';
+    this.code = code;
+  }
+}

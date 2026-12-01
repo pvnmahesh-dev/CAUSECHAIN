@@ -76,6 +76,9 @@ export async function resolveProjectContext(
   }
 
   const projectId = extractProjectId(req, options);
+  if (req.project && req.project.id === projectId) {
+    return req.project;
+  }
   const repo = options.projectRepository || defaultProjectRepo;
 
   // 1. Authoritative lookup of project record
@@ -209,5 +212,26 @@ export function requireOwner(options: ProjectAccessOptions = {}) {
     } catch (err) {
       next(err);
     }
+  };
+}
+
+/**
+ * Middleware requiring global platform administrator privileges (req.user.globalRole === 'ADMIN').
+ * Used for platform-wide disaster recovery and backup operations.
+ */
+export function requireGlobalAdmin() {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      throw new AuthenticationRequiredError();
+    }
+
+    if (req.user.globalRole !== 'ADMIN') {
+      throw new ForbiddenError(
+        'Access forbidden: this operation requires global platform administrator privileges.',
+        'FORBIDDEN_NOT_ADMIN'
+      );
+    }
+
+    next();
   };
 }

@@ -8,17 +8,11 @@ import {
   Maximize2,
   Search,
   X,
-  Network,
-  ShieldAlert,
-  ArrowRight,
-  Layers,
-  Activity,
   Sliders,
 } from 'lucide-react';
 import { DEMO_GRAPH_DATA } from '@/data/mockData';
 import { GraphNode, GraphEdge, NodeType } from '@/types';
 import { Button } from '@/components/common/Button';
-import { Badge } from '@/components/common/Badge';
 import { fetchProjects, fetchProjectGraph } from '@/services/api';
 
 export const GraphCanvas: React.FC = () => {
@@ -33,7 +27,7 @@ export const GraphCanvas: React.FC = () => {
   const [blastDepth, setBlastDepth] = useState<number>(3);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [isLiveGraph, setIsLiveGraph] = useState(false);
+  const [, setIsLiveGraph] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
 

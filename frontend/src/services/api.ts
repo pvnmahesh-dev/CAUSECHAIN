@@ -1,6 +1,7 @@
 import { apiClient } from '@/lib/auth/apiClient';
 import { getAccessToken } from '@/lib/auth/tokenManager';
 import { defaultRefreshCoordinator } from '@/lib/auth/tokenRefreshCoordinator';
+import { resolveApiUrl } from '@/lib/config/apiUrl';
 import {
   Decision,
   Project,
@@ -26,8 +27,94 @@ export interface ApiResponse<T> {
   data: T;
 }
 
+interface RawDecisionRecord {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  category?: string;
+  status?: string;
+  priority?: string;
+  author?: { name?: string; avatarUrl?: string; role?: string };
+  projectId: string;
+  project?: { name?: string };
+  createdAt: string;
+  updatedAt: string;
+  reasoning: string;
+  assumptions?: Array<{ statement?: string } | string>;
+  evidenceRefs?: Array<{ mongoEvidenceId?: string; id?: string }>;
+  alternatives?: Decision['alternativesConsidered'];
+  expectedOutcome: string;
+  actualOutcome?: string;
+  riskScore?: number;
+  reviewers?: Array<{ user?: { name?: string; avatarUrl?: string }; status?: string }>;
+  tags?: Array<{ tag?: { name?: string }; name?: string } | string>;
+}
+
+interface RawRevisionRecord {
+  id: string;
+  decisionId: string;
+  version: string;
+  createdAt: string;
+  author?: { name?: string; avatarUrl?: string; role?: string };
+  changeSummary: string;
+  reasoningDiff?: DecisionRevision['reasoningDiff'];
+}
+
+interface RawScenarioRecord {
+  id: string;
+  name: string;
+  description: string;
+  divergencePoint: string;
+  impactScore: number;
+  riskAssessment: string;
+  estimatedCostChange: string;
+  pros?: string[];
+  cons?: string[];
+  recommendationLevel?: string;
+}
+
+interface RawEvidenceRecord {
+  id?: string;
+  _id?: string;
+  title: string;
+  fileName?: string;
+  file_name?: string;
+  fileSizeBytes?: number;
+  type?: EvidenceItem['type'];
+  verificationStatus?: string;
+  createdAt?: string;
+  linkedDecisions?: string[];
+  summary?: string;
+  confidenceScore?: number;
+}
+
+export interface ProjectAnalyticsSummaryResponse {
+  summary?: {
+    totalDecisions: number;
+    approvedDecisions: number;
+    underReviewDecisions: number;
+    contestedDecisions: number;
+    draftDecisions: number;
+    totalAssumptions: number;
+    realizedOutcomes: number;
+    avgRiskScore: number;
+    evidenceCoveragePct: number;
+  };
+  evidenceMetrics?: {
+    totalDocuments?: number;
+    verificationStatus?: Record<string, number>;
+  };
+  [key: string]: unknown;
+}
+
+export interface CouncilSseStreamEvent {
+  type: string;
+  data: unknown;
+}
+
 const getApiBaseUrl = (): string => {
-  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+  return resolveApiUrl();
 };
 
 export async function checkBackendHealth(): Promise<HealthResponse> {
@@ -100,17 +187,17 @@ export async function fetchDecisionsByProject(
 
   const qs = query.toString();
   const endpoint = `/api/projects/${projectId}/decisions${qs ? `?${qs}` : ''}`;
-  const res = await apiClient.get<ApiResponse<{ decisions: any[]; pagination: { total: number } }>>(endpoint);
+  const res = await apiClient.get<ApiResponse<{ decisions: RawDecisionRecord[]; pagination: { total: number } }>>(endpoint);
 
   // Map to frontend Decision structure if needed
-  const decisions = (res.data?.decisions || []).map((d: any) => ({
+  const decisions: Decision[] = (res.data?.decisions || []).map((d) => ({
     id: d.id,
     code: d.code,
     title: d.title,
     description: d.description,
-    category: d.category?.toLowerCase() || 'architecture',
-    status: d.status?.toLowerCase().replace('_', '-') || 'draft',
-    priority: d.priority?.toLowerCase() || 'medium',
+    category: (d.category?.toLowerCase() || 'architecture') as Decision['category'],
+    status: (d.status?.toLowerCase().replace('_', '-') || 'draft') as Decision['status'],
+    priority: (d.priority?.toLowerCase() || 'medium') as Decision['priority'],
     owner: {
       name: d.author?.name || 'Architect',
       avatar: d.author?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100',
@@ -121,18 +208,18 @@ export async function fetchDecisionsByProject(
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
     reasoning: d.reasoning,
-    assumptions: (d.assumptions || []).map((a: any) => a.statement || String(a)),
-    evidenceIds: (d.evidenceRefs || []).map((e: any) => e.mongoEvidenceId || e.id),
+    assumptions: (d.assumptions || []).map((a) => (typeof a === 'string' ? a : a.statement || String(a))),
+    evidenceIds: (d.evidenceRefs || []).map((e) => e.mongoEvidenceId || e.id || '').filter(Boolean),
     alternativesConsidered: d.alternatives || [],
     expectedOutcome: d.expectedOutcome,
     actualOutcome: d.actualOutcome,
     riskScore: d.riskScore ?? 0,
-    reviewers: (d.reviewers || []).map((r: any) => ({
+    reviewers: (d.reviewers || []).map((r) => ({
       name: r.user?.name || 'Reviewer',
       avatar: r.user?.avatarUrl || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100',
-      status: r.status?.toLowerCase() || 'pending',
+      status: (r.status?.toLowerCase() || 'pending') as Decision['reviewers'][number]['status'],
     })),
-    tags: (d.tags || []).map((t: any) => t.tag?.name || t.name || String(t)),
+    tags: (d.tags || []).map((t) => (typeof t === 'string' ? t : t.tag?.name || t.name || String(t))),
   }));
 
   return {
@@ -141,13 +228,16 @@ export async function fetchDecisionsByProject(
   };
 }
 
-export async function fetchDecisionDossier(projectId: string, id: string): Promise<any> {
-  const res = await apiClient.get<ApiResponse<{ decision: any }>>(`/api/projects/${projectId}/decisions/${id}`);
+export async function fetchDecisionDossier(projectId: string, id: string): Promise<RawDecisionRecord | undefined> {
+  const res = await apiClient.get<ApiResponse<{ decision: RawDecisionRecord }>>(`/api/projects/${projectId}/decisions/${id}`);
   return res.data?.decision;
 }
 
-export async function createDecision(projectId: string, data: any): Promise<any> {
-  const res = await apiClient.post<ApiResponse<{ decision: any }>>(`/api/projects/${projectId}/decisions`, data);
+export async function createDecision(
+  projectId: string,
+  data: Record<string, unknown>
+): Promise<RawDecisionRecord | undefined> {
+  const res = await apiClient.post<ApiResponse<{ decision: RawDecisionRecord }>>(`/api/projects/${projectId}/decisions`, data);
   return res.data?.decision;
 }
 
@@ -177,15 +267,15 @@ export async function fetchProjectGraph(projectId: string): Promise<{
   );
 }
 
-export async function fetchBlastRadius(projectId: string, decisionId: string, maxDepth = 10): Promise<any> {
-  const res = await apiClient.get<ApiResponse<any>>(
+export async function fetchBlastRadius(projectId: string, decisionId: string, maxDepth = 10): Promise<Record<string, unknown>> {
+  const res = await apiClient.get<ApiResponse<Record<string, unknown>>>(
     `/api/projects/${projectId}/decisions/${decisionId}/blast-radius?maxDepth=${maxDepth}`
   );
   return res.data;
 }
 
-export async function fetchLineage(projectId: string, decisionId: string, maxDepth = 10): Promise<any> {
-  const res = await apiClient.get<ApiResponse<any>>(
+export async function fetchLineage(projectId: string, decisionId: string, maxDepth = 10): Promise<Record<string, unknown>> {
+  const res = await apiClient.get<ApiResponse<Record<string, unknown>>>(
     `/api/projects/${projectId}/decisions/${decisionId}/lineage?maxDepth=${maxDepth}`
   );
   return res.data;
@@ -200,8 +290,8 @@ export async function createRelationship(
     rationale?: string;
     weight?: number;
   }
-): Promise<any> {
-  const res = await apiClient.post<ApiResponse<{ relationship: any }>>(
+): Promise<Record<string, unknown> | undefined> {
+  const res = await apiClient.post<ApiResponse<{ relationship: Record<string, unknown> }>>(
     `/api/projects/${projectId}/relationships`,
     data
   );
@@ -220,11 +310,11 @@ export async function fetchDecisionRevisions(
   projectId: string,
   decisionId: string
 ): Promise<DecisionRevision[]> {
-  const res = await apiClient.get<ApiResponse<{ revisions: any[] }>>(
+  const res = await apiClient.get<ApiResponse<{ revisions: RawRevisionRecord[] }>>(
     `/api/projects/${projectId}/decisions/${decisionId}/revisions`
   );
   const revisions = res.data?.revisions || [];
-  return revisions.map((r: any) => ({
+  return revisions.map((r) => ({
     id: r.id,
     decisionId: r.decisionId,
     version: r.version,
@@ -244,8 +334,8 @@ export async function fetchRevisionSnapshot(
   projectId: string,
   decisionId: string,
   version: string
-): Promise<any> {
-  const res = await apiClient.get<ApiResponse<{ revision: any }>>(
+): Promise<RawRevisionRecord | undefined> {
+  const res = await apiClient.get<ApiResponse<{ revision: RawRevisionRecord }>>(
     `/api/projects/${projectId}/decisions/${decisionId}/revisions/${version}`
   );
   return res.data?.revision;
@@ -256,8 +346,8 @@ export async function compareRevisions(
   decisionId: string,
   from: string,
   to: string
-): Promise<any> {
-  const res = await apiClient.get<ApiResponse<any>>(
+): Promise<Record<string, unknown>> {
+  const res = await apiClient.get<ApiResponse<Record<string, unknown>>>(
     `/api/projects/${projectId}/decisions/${decisionId}/revisions/compare?from=${encodeURIComponent(
       from
     )}&to=${encodeURIComponent(to)}`
@@ -273,10 +363,10 @@ export async function fetchDecisionScenarios(
   projectId: string,
   decisionId: string
 ): Promise<ScenarioAlternative[]> {
-  const res = await apiClient.get<ApiResponse<{ scenarios: any[] }>>(
+  const res = await apiClient.get<ApiResponse<{ scenarios: RawScenarioRecord[] }>>(
     `/api/projects/${projectId}/decisions/${decisionId}/scenarios`
   );
-  return (res.data?.scenarios || []).map((s: any) => ({
+  return (res.data?.scenarios || []).map((s) => ({
     id: s.id,
     name: s.name,
     description: s.description,
@@ -286,7 +376,7 @@ export async function fetchDecisionScenarios(
     estimatedCostChange: s.estimatedCostChange,
     pros: s.pros || [],
     cons: s.cons || [],
-    recommendationLevel: (s.recommendationLevel?.toLowerCase() || 'viable') as any,
+    recommendationLevel: (s.recommendationLevel?.toLowerCase() || 'viable') as ScenarioAlternative['recommendationLevel'],
   }));
 }
 
@@ -304,8 +394,8 @@ export async function createScenario(
     pros?: string[];
     cons?: string[];
   }
-): Promise<any> {
-  const res = await apiClient.post<ApiResponse<{ scenario: any }>>(
+): Promise<RawScenarioRecord | undefined> {
+  const res = await apiClient.post<ApiResponse<{ scenario: RawScenarioRecord }>>(
     `/api/projects/${projectId}/decisions/${decisionId}/scenarios`,
     data
   );
@@ -320,21 +410,21 @@ export async function deleteScenario(projectId: string, scenarioId: string): Pro
 // ANALYTICS & ADVANCED SEARCH
 // ============================================================================
 
-export async function fetchProjectAnalytics(projectId: string): Promise<any> {
-  const res = await apiClient.get<ApiResponse<any>>(`/api/projects/${projectId}/analytics`);
+export async function fetchProjectAnalytics(projectId: string): Promise<ProjectAnalyticsSummaryResponse> {
+  const res = await apiClient.get<ApiResponse<ProjectAnalyticsSummaryResponse>>(`/api/projects/${projectId}/analytics`);
   return res.data;
 }
 
-export async function fetchCausalImpact(projectId: string): Promise<any> {
-  const res = await apiClient.get<ApiResponse<any>>(`/api/projects/${projectId}/analytics/causal-impact`);
+export async function fetchCausalImpact(projectId: string): Promise<Record<string, unknown>> {
+  const res = await apiClient.get<ApiResponse<Record<string, unknown>>>(`/api/projects/${projectId}/analytics/causal-impact`);
   return res.data;
 }
 
 export async function fetchDecisionsGroupBy(
   projectId: string,
   field: 'category' | 'status' | 'priority'
-): Promise<any[]> {
-  const res = await apiClient.get<ApiResponse<{ field: string; groups: any[] }>>(
+): Promise<Array<Record<string, unknown>>> {
+  const res = await apiClient.get<ApiResponse<{ field: string; groups: Array<Record<string, unknown>> }>>(
     `/api/projects/${projectId}/decisions/group-by?field=${field}`
   );
   return res.data?.groups || [];
@@ -344,8 +434,8 @@ export async function searchProject(
   projectId: string,
   query: string,
   type = 'all'
-): Promise<any> {
-  const res = await apiClient.get<ApiResponse<any>>(
+): Promise<Record<string, unknown>> {
+  const res = await apiClient.get<ApiResponse<Record<string, unknown>>>(
     `/api/projects/${projectId}/search?q=${encodeURIComponent(query)}&type=${type}`
   );
   return res.data;
@@ -366,7 +456,7 @@ export interface CouncilRunSummary {
   synthesisSummary: string;
   integrityHash: string;
   createdAt: string;
-  report?: any;
+  report?: Record<string, unknown> | null;
 }
 
 export async function fetchAICouncilRuns(
@@ -382,8 +472,8 @@ export async function fetchAICouncilRuns(
 export async function fetchAICouncilRunDetails(
   projectId: string,
   sessionId: string
-): Promise<any> {
-  const res = await apiClient.get<ApiResponse<any>>(
+): Promise<CouncilRunSummary | Record<string, unknown>> {
+  const res = await apiClient.get<ApiResponse<CouncilRunSummary | Record<string, unknown>>>(
     `/api/projects/${projectId}/ai-council/runs/${sessionId}`
   );
   return res.data;
@@ -416,18 +506,22 @@ export async function fetchProjectEvidence(
 
   const qs = query.toString();
   const endpoint = `/api/projects/${projectId}/evidence${qs ? `?${qs}` : ''}`;
-  const res = await apiClient.get<any>(endpoint);
+  const res = await apiClient.get<{
+    data?: RawEvidenceRecord[];
+    documents?: RawEvidenceRecord[];
+    meta?: { total?: number };
+  }>(endpoint);
 
   const rawDocs = res?.data || res?.documents || [];
-  const evidence: EvidenceItem[] = rawDocs.map((doc: any) => ({
-    id: doc.id || doc._id,
+  const evidence: EvidenceItem[] = rawDocs.map((doc) => ({
+    id: doc.id || doc._id || '',
     title: doc.title,
     fileName: doc.fileName || doc.file_name || 'specimen.bin',
     fileSize: doc.fileSizeBytes
       ? `${(doc.fileSizeBytes / (1024 * 1024)).toFixed(1)} MB`
       : '1.2 MB',
     type: doc.type || 'benchmark',
-    status: (doc.verificationStatus || 'verified').toLowerCase(),
+    status: (doc.verificationStatus || 'verified').toLowerCase() as EvidenceItem['status'],
     uploadedAt: doc.createdAt ? String(doc.createdAt).split('T')[0] : '2026-11-01',
     uploadedBy: {
       name: 'Architectural Vault Officer',
@@ -454,7 +548,7 @@ export async function uploadEvidenceArtifact(
     decisionId?: string;
     confidenceScore?: number;
   }
-): Promise<any> {
+): Promise<Record<string, unknown>> {
   const baseUrl = getApiBaseUrl();
   let token: string | null = null;
   try {
@@ -493,7 +587,7 @@ export async function uploadEvidenceArtifact(
 export async function deliberateAICouncilStream(
   projectId: string,
   decisionId: string,
-  onEvent: (event: any) => void,
+  onEvent: (event: CouncilSseStreamEvent) => void,
   options: { mock?: boolean } = {}
 ): Promise<() => void> {
   const baseUrl = getApiBaseUrl();
@@ -567,4 +661,140 @@ export async function deliberateAICouncilStream(
     });
 
   return () => controller.abort();
+}
+
+// ============================================================================
+// FEDERATED IDENTITIES & GOOGLE OAUTH (PHASE 5.3.6)
+// ============================================================================
+
+export interface FederatedIdentity {
+  id: string;
+  provider: string;
+  providerEmail: string;
+  emailVerified: boolean;
+  createdAt: string;
+  lastAuthenticatedAt: string;
+}
+
+export async function fetchLinkedIdentities(): Promise<FederatedIdentity[]> {
+  const res = await apiClient.get<{
+    identities?: FederatedIdentity[];
+    data?: { identities?: FederatedIdentity[] };
+  }>('/api/auth/identities');
+  return res.identities || res.data?.identities || [];
+}
+
+export async function unlinkFederatedIdentity(identityId: string): Promise<void> {
+  await apiClient.delete(`/api/auth/identities/${identityId}`);
+}
+
+export async function initiateGoogleLink(redirect = '/settings?tab=identities'): Promise<string> {
+  const res = await apiClient.post<{
+    authUrl?: string;
+    data?: { authUrl?: string };
+  }>(
+    '/api/auth/google/link',
+    { redirect },
+    { credentials: 'include' }
+  );
+  return res.authUrl || res.data?.authUrl || '';
+}
+
+// ============================================================================
+// SUBSCRIPTION & BILLING (PHASE 5.3.7 - KALVIUM CONCEPT #35)
+// ============================================================================
+
+export interface PlanFeature {
+  name: string;
+  included: boolean;
+  limit?: string;
+}
+
+export interface PlanConfig {
+  plan: 'FREE' | 'PRO' | 'TEAM';
+  name: string;
+  tagline: string;
+  amount: number; // in paise (e.g. 249900 = ₹2499)
+  currency: string;
+  interval: 'month' | 'year';
+  features: PlanFeature[];
+}
+
+export interface SubscriptionData {
+  subscription: {
+    id?: string;
+    plan: 'FREE' | 'PRO' | 'TEAM';
+    status: 'ACTIVE' | 'TRIALING' | 'PAST_DUE' | 'CANCELED' | 'UNPAID';
+    currentPeriodStart: string;
+    currentPeriodEnd: string;
+    cancelAtPeriodEnd: boolean;
+    provider: string;
+  };
+  planConfig: PlanConfig;
+  orders: Array<{
+    id: string;
+    orderId: string;
+    plan: string;
+    amount: number;
+    currency: string;
+    status: string;
+    createdAt: string;
+    transactions: Array<{
+      id: string;
+      paymentId: string;
+      amount: number;
+      currency: string;
+      status: string;
+      method: string | null;
+      createdAt: string;
+    }>;
+  }>;
+}
+
+export interface CheckoutOrderResponse {
+  orderId: string;
+  amount: number;
+  currency: string;
+  plan: string;
+  receipt: string;
+  keyId: string;
+  provider?: 'MOCK' | 'RAZORPAY';
+  mockPaymentId?: string;
+  mockSignature?: string;
+}
+
+export async function fetchBillingPlans(): Promise<PlanConfig[]> {
+  const res = await apiClient.get<{ success: boolean; data: PlanConfig[] }>('/api/billing/plans');
+  return res.data;
+}
+
+export async function fetchUserSubscription(): Promise<SubscriptionData> {
+  const res = await apiClient.get<{ success: boolean; data: SubscriptionData }>('/api/billing/subscription');
+  return res.data;
+}
+
+export async function createBillingOrder(plan: 'PRO' | 'TEAM'): Promise<CheckoutOrderResponse> {
+  const res = await apiClient.post<{ success: boolean; data: CheckoutOrderResponse }>('/api/billing/order', { plan });
+  return res.data;
+}
+
+export interface VerifyBillingPaymentResponse {
+  success: boolean;
+  orderId: string;
+  paymentId: string;
+  subscription: SubscriptionData['subscription'];
+}
+
+export async function verifyBillingPayment(input: {
+  orderId: string;
+  paymentId: string;
+  signature: string;
+}): Promise<VerifyBillingPaymentResponse> {
+  const res = await apiClient.post<{ success: boolean; data: VerifyBillingPaymentResponse }>('/api/billing/verify', input);
+  return res.data;
+}
+
+export async function cancelBillingSubscription(): Promise<{ success: boolean; message: string }> {
+  const res = await apiClient.post<{ success: boolean; data: { success: boolean; message: string } }>('/api/billing/cancel');
+  return res.data;
 }

@@ -2,6 +2,9 @@ import { Request, Response, NextFunction } from 'express';
 import { aiAgentRunRepository } from '../repositories/mongo/aiAgentRun.repository';
 import councilOrchestrator from '../services/gemini/orchestrator.service';
 import { CouncilSseEvent } from '../services/gemini/geminiTypes';
+import { realtimeService } from '../realtime/realtime.service';
+import { REALTIME_EVENT_TYPES } from '../realtime/realtime.types';
+import { config, isStagingMongoDeferred } from '../config/env';
 
 export class AiCouncilController {
   /**
@@ -27,11 +30,21 @@ export class AiCouncilController {
         res.flushHeaders?.();
 
         let clientConnected = true;
+        let isDeliberating = true;
         req.on('close', () => {
           clientConnected = false;
+          if (isDeliberating) {
+            realtimeService.recordAndBroadcast(projectId, REALTIME_EVENT_TYPES.AI_CANCELLED, {
+              decisionId,
+              reason: 'Client stream disconnected.',
+            }).catch(() => {});
+          }
         });
 
         const sendEvent = (event: CouncilSseEvent) => {
+          // Real-time collaborative broadcast via Socket.IO
+          realtimeService.publishAiCouncilEvent(projectId, event).catch(() => {});
+
           if (!clientConnected || res.writableEnded) return;
           res.write(`event: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`);
         };
@@ -45,11 +58,13 @@ export class AiCouncilController {
             onEvent: sendEvent,
             forceMock,
           });
+          isDeliberating = false;
 
           if (clientConnected && !res.writableEnded) {
             res.end();
           }
         } catch (err: any) {
+          isDeliberating = false;
           if (clientConnected && !res.writableEnded) {
             sendEvent({
               type: 'error',
@@ -59,13 +74,16 @@ export class AiCouncilController {
           }
         }
       } else {
-        // Synchronous JSON response
+        // Synchronous JSON response with collaborative broadcast
         const report = await councilOrchestrator.deliberate({
           projectId,
           decisionId,
           userId: user.id,
           userRole,
           forceMock,
+          onEvent: (event: CouncilSseEvent) => {
+            realtimeService.publishAiCouncilEvent(projectId, event).catch(() => {});
+          },
         });
 
         res.status(200).json({
@@ -83,6 +101,19 @@ export class AiCouncilController {
    */
   async listRunsForDecision(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      if (isStagingMongoDeferred(config)) {
+        res.status(503).json({
+          status: 'degraded',
+          statusCode: 503,
+          code: 'FEATURE_DEFERRED_STAGING',
+          message:
+            'AI Council deliberation run dossiers require MongoDB, which is deferred in the Option C staging profile.',
+          remediation:
+            'Deploy MongoDB Atlas M0 and configure MONGODB_URI to enable dossier persistence.',
+        });
+        return;
+      }
+
       const projectId = req.project?.id || (req.params.projectId as string);
       const decisionId = req.params.decisionId as string;
 
@@ -120,6 +151,19 @@ export class AiCouncilController {
    */
   async getRunDetails(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      if (isStagingMongoDeferred(config)) {
+        res.status(503).json({
+          status: 'degraded',
+          statusCode: 503,
+          code: 'FEATURE_DEFERRED_STAGING',
+          message:
+            'AI Council deliberation run dossiers require MongoDB, which is deferred in the Option C staging profile.',
+          remediation:
+            'Deploy MongoDB Atlas M0 and configure MONGODB_URI to enable dossier persistence.',
+        });
+        return;
+      }
+
       const projectId = req.project?.id || (req.params.projectId as string);
       const sessionId = req.params.sessionId as string;
 

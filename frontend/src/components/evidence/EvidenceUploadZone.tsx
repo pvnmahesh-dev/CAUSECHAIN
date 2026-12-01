@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
-import { UploadCloud, Hash, CheckCircle, FileCheck } from 'lucide-react';
-import { Button } from '@/components/common/Button';
+import { UploadCloud, Hash } from 'lucide-react';
 import { EvidenceItem } from '@/types';
 
 interface EvidenceUploadZoneProps {

@@ -15,13 +15,6 @@ import {
   Plus,
   ChevronRight,
   GitPullRequestDraft,
-  ShieldAlert,
-  ArrowRight,
-  Filter,
-  CheckCircle2,
-  AlertTriangle,
-  HelpCircle,
-  Sparkles,
 } from 'lucide-react';
 import { fetchProjects, fetchDecisionsByProject } from '@/services/api';
 
@@ -243,7 +236,7 @@ function DecisionsContent() {
 
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as any)}
+            onChange={(e) => setSortBy(e.target.value as 'date' | 'risk' | 'priority')}
             className="px-2 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-slate-200 focus:outline-none focus:border-amber-400 text-xs"
           >
             <option value="date">Sort by Date</option>

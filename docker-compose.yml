@@ -1,0 +1,113 @@
+# ==============================================================================
+# CAUSECHAIN Production-Ready Docker Compose Architecture
+#
+# IMPORTANT TOPOLOGY NOTE:
+# This compose file orchestrates the CAUSECHAIN Backend and Frontend services.
+# In accordance with project architecture and preservation rules:
+# - It DOES NOT create a duplicate or replacement PostgreSQL or MongoDB instance.
+# - It connects to the existing Docker container 'causechain-postgres' (port 5432)
+#   and the native MongoDB service (port 27017) via 'host.docker.internal'.
+# - Under Linux, 'extra_hosts' maps 'host.docker.internal' to the Docker host gateway.
+# - Under Windows / macOS Docker Desktop, 'host.docker.internal' is built-in.
+# ==============================================================================
+
+name: causechain
+
+services:
+  # --- Backend Express API Service ---
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: causechain-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - NODE_ENV=production
+      - APP_ENV=${APP_ENV:-production}
+      - PORT=5000
+      - CORS_ORIGIN=${CORS_ORIGIN:-https://causechain.org}
+      - TRUST_PROXY=${TRUST_PROXY:-false}
+      - FRONTEND_URL=${FRONTEND_URL:-https://causechain.org}
+      - ALLOWED_FRONTEND_ORIGINS=${ALLOWED_FRONTEND_ORIGINS:-https://causechain.org}
+      # Mandatory Core Infrastructure & Security Secrets
+      # Connects to existing causechain-postgres container via Docker host
+      - DATABASE_URL=${DATABASE_URL:?Set DATABASE_URL in the root .env file}
+      - DIRECT_URL=${DIRECT_URL:-}
+      # Connects to existing host MongoDB service via Docker host
+      - MONGODB_URI=${MONGODB_URI:?Set MONGODB_URI in the root .env file}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in the root .env file}
+      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-15m}
+      - JWT_ISSUER=${JWT_ISSUER:-causechain-auth}
+      - JWT_AUDIENCE=${JWT_AUDIENCE:-causechain-api}
+      - BACKUP_HMAC_SECRET=${BACKUP_HMAC_SECRET:?Set BACKUP_HMAC_SECRET in the root .env file}
+      # Optional AI Council Integration (Gemini) — fails safely if unconfigured in production
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      - GEMINI_EMBEDDING_MODEL=${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      - GEMINI_TIMEOUT_MS=${GEMINI_TIMEOUT_MS:-30000}
+      - GEMINI_MAX_RETRIES=${GEMINI_MAX_RETRIES:-3}
+      # Optional Google OAuth 2.0 Integration — fails closed if unconfigured when invoked
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI:-https://api.causechain.org/api/auth/google/callback}
+      - OAUTH_TRANSACTION_SECRET=${OAUTH_TRANSACTION_SECRET:-}
+      # Optional Razorpay Billing Integration — fails closed in production without keys
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:-}
+      # Optional Cloudflare R2 Object Storage (defaults to persistent Docker volume local storage)
+      - STORAGE_PROVIDER=${STORAGE_PROVIDER:-local}
+      - R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID:-}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY:-}
+      - R2_BUCKET_NAME=${R2_BUCKET_NAME:-}
+      - R2_ENDPOINT=${R2_ENDPOINT:-}
+      # Optional Redis Cache
+      - REDIS_ENABLED=${REDIS_ENABLED:-false}
+      - REDIS_URL=${REDIS_URL:-redis://host.docker.internal:6379}
+    volumes:
+      - evidence-data:/app/storage/evidence
+      - backup-data:/app/backups
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:5000/api/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # --- Frontend Next.js 16 Application ---
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.causechain.org}
+    container_name: causechain-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.causechain.org}
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  evidence-data:
+    name: causechain-evidence-data
+  backup-data:
+    name: causechain-backup-data

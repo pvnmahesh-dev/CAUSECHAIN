@@ -19,7 +19,7 @@ import { createApp } from '../server';
 import { signAccessToken } from '../utils/jwt';
 import { hashPassword } from '../utils/password';
 import { projectRepository } from '../repositories/project.repository';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../lib/prisma';
 
 let totalTests = 0;
 let passedTests = 0;

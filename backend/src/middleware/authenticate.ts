@@ -58,6 +58,7 @@ async function verifyUserFromToken(
   email: string;
   name: string;
   globalRole: any;
+  authTime?: number;
 }> {
   let claims;
   try {
@@ -87,6 +88,7 @@ async function verifyUserFromToken(
     email: user.email,
     name: user.name,
     globalRole: user.role,
+    authTime: claims.auth_time,
   };
 }
 
@@ -105,6 +107,11 @@ export function createAuthenticateMiddleware(options: AuthenticateMiddlewareOpti
   const userRepo = options.userRepository || new UserRepository();
 
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+    // If request has already been authenticated (e.g. test harness, synthetic auth, or pre-authenticated session)
+    if (req.user) {
+      return next();
+    }
+
     try {
       const token = extractAndVerifyToken(req);
       const verifiedUser = await verifyUserFromToken(token, userRepo);

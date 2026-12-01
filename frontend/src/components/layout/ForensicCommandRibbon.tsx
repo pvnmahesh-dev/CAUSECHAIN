@@ -21,10 +21,6 @@ import {
   Plus,
   LogOut,
   User,
-  Shield,
-  Activity,
-  CheckCircle2,
-  AlertTriangle,
   FileText,
 } from 'lucide-react';
 import { checkBackendHealth, fetchProjects } from '@/services/api';
@@ -87,9 +83,10 @@ export const ForensicCommandRibbon: React.FC<ForensicCommandRibbonProps> = ({ on
   // Load live projects if authenticated
   useEffect(() => {
     let isMounted = true;
-    if (isAuthenticated) {
-      fetchProjects()
-        .then((projs) => {
+    const syncProjects = async () => {
+      if (isAuthenticated) {
+        try {
+          const projs = await fetchProjects();
           if (isMounted) {
             setProjects(projs);
             if (projs && projs.length > 0) {
@@ -98,17 +95,21 @@ export const ForensicCommandRibbon: React.FC<ForensicCommandRibbonProps> = ({ on
               setSelectedProject(null);
             }
           }
-        })
-        .catch(() => {
+        } catch {
           if (isMounted) {
             setProjects([]);
             setSelectedProject(null);
           }
-        });
-    } else {
-      setProjects(DEMO_PROJECTS);
-      setSelectedProject(DEMO_PROJECTS[0]);
-    }
+        }
+      } else {
+        await Promise.resolve();
+        if (isMounted) {
+          setProjects(DEMO_PROJECTS);
+          setSelectedProject(DEMO_PROJECTS[0]);
+        }
+      }
+    };
+    void syncProjects();
     return () => {
       isMounted = false;
     };

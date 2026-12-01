@@ -1,0 +1,56 @@
+# CAUSECHAIN Staging Backup Workflow Template
+# STATUS: DISABLED BY DEFAULT (Manual dispatch template only)
+# Purpose: Off-host logical database backup to durable Cloudflare R2 object storage
+#
+# DO NOT ENABLE OR RUN ON LOCAL ENVIRONMENT
+# This file is a configuration design artifact for future staging deployment.
+
+name: Manual Staging Backup to R2 (Template)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate connectivity and manifest generation without writing to R2'
+        required: true
+        default: 'true'
+
+jobs:
+  backup:
+    name: Execute Logical Backup & Stream to R2
+    runs-on: ubuntu-latest
+    if: github.repository == 'causechain/causechain' && github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js & Tools
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Database Client Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client-16
+          # Install mongodump if MongoDB Atlas backup is enabled
+          wget -q https://fastdl.mongodb.org/tools/db/mongodb-database-tools-ubuntu2204-x86_64-100.10.0.deb
+          sudo dpkg -i mongodb-database-tools-ubuntu2204-x86_64-100.10.0.deb || sudo apt-get install -f -y
+
+      - name: Run Ephemeral Backup & HMAC Manifest Generation
+        env:
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+          # Secrets are injected from GitHub Environment 'staging' when configured
+          # DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+          # MONGODB_URI: ${{ secrets.ATLAS_MONGODB_URI }}
+          # R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          # R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          # R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          # R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          # BACKUP_SIGNING_KEY: ${{ secrets.BACKUP_SIGNING_KEY }}
+        run: |
+          echo "CAUSECHAIN Manual Backup Dispatch Sandbox"
+          echo "Dry Run Mode: $DRY_RUN"
+          # In active execution, runs pg_dump and mongodump, generates manifest with HMAC-SHA256,
+          # and streams to s3://${R2_BUCKET_NAME}/backups/${DATE}/

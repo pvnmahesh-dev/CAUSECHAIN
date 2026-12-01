@@ -1,4 +1,4 @@
-import { DecisionRelationship, RelationshipType, Prisma } from '@prisma/client';
+import { DecisionRelationship, RelationshipType, Prisma } from '../lib/prisma';
 import prisma from '../config/database';
 import {
   DecisionNotFoundError,
@@ -164,7 +164,7 @@ export class DecisionRelationshipRepository {
     const client = tx || prisma;
     const result = await client.$queryRaw<Array<{ exists: number }>>`
       WITH RECURSIVE PathFinder AS (
-        SELECT 
+        SELECT
           dr.source_decision_id,
           dr.target_decision_id,
           1 AS depth,
@@ -175,7 +175,7 @@ export class DecisionRelationshipRepository {
 
         UNION ALL
 
-        SELECT 
+        SELECT
           next_dr.source_decision_id,
           next_dr.target_decision_id,
           pf.depth + 1 AS depth,
@@ -334,7 +334,7 @@ export class DecisionRelationshipRepository {
     const results = await client.$queryRaw<DownstreamConsequence[]>`
       WITH RECURSIVE DownstreamBlastRadius AS (
         -- Anchor member: immediate outgoing edges from origin decision
-        SELECT 
+        SELECT
           dr.id AS edge_id,
           dr.source_decision_id,
           dr.target_decision_id,
@@ -347,7 +347,7 @@ export class DecisionRelationshipRepository {
         UNION ALL
 
         -- Recursive member: follow outgoing edges from downstream targets
-        SELECT 
+        SELECT
           next_dr.id AS edge_id,
           next_dr.source_decision_id,
           next_dr.target_decision_id,
@@ -355,13 +355,13 @@ export class DecisionRelationshipRepository {
           dbr.depth + 1 AS depth,
           dbr.path || next_dr.source_decision_id
         FROM decision_relationships next_dr
-        INNER JOIN DownstreamBlastRadius dbr 
+        INNER JOIN DownstreamBlastRadius dbr
           ON next_dr.source_decision_id = dbr.target_decision_id
         -- Cycle defense: prevent infinite loop if cyclic relationships exist
         WHERE NOT (next_dr.target_decision_id = ANY(dbr.path))
           AND dbr.depth < ${clampedDepth}
       )
-      SELECT 
+      SELECT
         dbr.depth,
         dbr.edge_id,
         dbr.source_decision_id,
@@ -393,7 +393,7 @@ export class DecisionRelationshipRepository {
     const results = await client.$queryRaw<UpstreamDependency[]>`
       WITH RECURSIVE UpstreamLineage AS (
         -- Anchor member: immediate incoming edges to target decision
-        SELECT 
+        SELECT
           dr.id AS edge_id,
           dr.source_decision_id,
           dr.target_decision_id,
@@ -406,7 +406,7 @@ export class DecisionRelationshipRepository {
         UNION ALL
 
         -- Recursive member: follow incoming edges backwards to root ancestors
-        SELECT 
+        SELECT
           prev_dr.id AS edge_id,
           prev_dr.source_decision_id,
           prev_dr.target_decision_id,
@@ -414,13 +414,13 @@ export class DecisionRelationshipRepository {
           ul.depth + 1 AS depth,
           ul.path || prev_dr.target_decision_id
         FROM decision_relationships prev_dr
-        INNER JOIN UpstreamLineage ul 
+        INNER JOIN UpstreamLineage ul
           ON prev_dr.target_decision_id = ul.source_decision_id
         -- Cycle defense: prevent infinite loop if cyclic relationships exist
         WHERE NOT (prev_dr.source_decision_id = ANY(ul.path))
           AND ul.depth < ${clampedDepth}
       )
-      SELECT 
+      SELECT
         ul.depth,
         ul.edge_id,
         ul.source_decision_id,

@@ -5,14 +5,6 @@ import {
   X,
   HelpCircle,
   Sparkles,
-  FileText,
-  ShieldAlert,
-  ArrowRight,
-  User,
-  History,
-  CheckCircle,
-  AlertOctagon,
-  ExternalLink,
 } from 'lucide-react';
 import { Decision } from '@/types';
 import { Badge } from '@/components/common/Badge';

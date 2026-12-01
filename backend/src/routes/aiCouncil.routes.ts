@@ -5,6 +5,7 @@ import { requireProjectAccess, requireCapability } from '../middleware/authorize
 import { csrfGuard } from '../middleware/csrfGuard';
 import { validateUuidParam } from '../middleware/validateParams';
 import { aiCouncilRateLimiter } from '../middleware/rateLimiter';
+import { requireMongo } from '../middleware/requireMongo';
 
 const router = Router();
 
@@ -29,6 +30,10 @@ router.get(
   validateUuidParam('decisionId'),
   requireProjectAccess(),
   requireCapability('PROJECT_READ'),
+  requireMongo({
+    customMessage:
+      'AI Council run history requires MongoDB, which is deferred in Option C staging.',
+  }),
   aiCouncilController.listRunsForDecision.bind(aiCouncilController)
 );
 
@@ -39,6 +44,10 @@ router.get(
   validateUuidParam('projectId'),
   requireProjectAccess(),
   requireCapability('PROJECT_READ'),
+  requireMongo({
+    customMessage:
+      'AI Council run dossier retrieval requires MongoDB, which is deferred in Option C staging.',
+  }),
   aiCouncilController.getRunDetails.bind(aiCouncilController)
 );
 

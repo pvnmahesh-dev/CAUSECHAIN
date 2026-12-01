@@ -15,6 +15,7 @@ import {
   validateObjectIdParam,
 } from '../middleware/validateParams';
 import { csrfGuard } from '../middleware/csrfGuard';
+import { requireMongo } from '../middleware/requireMongo';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -22,6 +23,18 @@ const upload = multer({
 });
 
 const router = Router();
+
+// All evidence routes require MongoDB for metadata storage, checksum leases, and artifact tracking.
+// In Option C staging (where MongoDB is deferred), immediately return HTTP 503 (FEATURE_DEFERRED_STAGING).
+const evidenceMongoGuard = requireMongo({
+  customMessage:
+    'Evidence storage and metadata operations require MongoDB, which is deferred in Option C staging.',
+});
+
+router.use('/projects/:projectId/evidence', evidenceMongoGuard);
+router.use('/projects/:projectId/decisions/:decisionId/evidence', evidenceMongoGuard);
+router.use('/evidence', evidenceMongoGuard);
+router.use('/decisions/:decisionId/evidence', evidenceMongoGuard);
 
 // ============================================================================
 // CANONICAL PROJECT-SCOPED ROUTES: /projects/:projectId/...

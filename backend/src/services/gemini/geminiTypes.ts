@@ -143,6 +143,13 @@ export type AgentFindings =
 
 export type AgentStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'SKIPPED';
 
+export interface CouncilDegradedMode {
+  isDegraded: boolean;
+  evidenceEnriched: boolean;
+  dossierPersisted: boolean;
+  reason?: string;
+}
+
 export interface CouncilConsolidatedReport {
   sessionId: string;
   projectId: string;
@@ -164,11 +171,24 @@ export interface CouncilConsolidatedReport {
   totalTokensUsed: TokenUsage;
   estimatedCostUsd: number;
   integrityHash: string;
+  degradedMode?: CouncilDegradedMode;
 }
 
 // SSE Event Stream Protocol
 export type CouncilSseEvent =
-  | { type: 'council_init'; data: { sessionId: string; decisionId: string; decisionTitle: string; agents: string[] } }
+  | {
+      type: 'council_init';
+      data: {
+        sessionId: string;
+        decisionId: string;
+        decisionTitle: string;
+        agents: string[];
+        degradedNotice?: {
+          isDegraded: boolean;
+          reason: string;
+        };
+      };
+    }
   | { type: 'agent_start'; data: { agent: string; timestamp: string; role: string } }
   | { type: 'agent_chunk'; data: { agent: string; delta: string } }
   | { type: 'agent_complete'; data: { agent: string; findings: AgentFindings; durationMs: number } }

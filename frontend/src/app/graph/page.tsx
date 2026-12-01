@@ -4,7 +4,7 @@ import React from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { GraphCanvas } from '@/components/graph/GraphCanvas';
 import { DemoDataBanner } from '@/components/common/DemoDataBanner';
-import { Network, Activity, Sliders, ShieldAlert } from 'lucide-react';
+import { Network } from 'lucide-react';
 
 export default function GraphExplorerPage() {
   return (

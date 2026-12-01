@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:auth": "npx tsx src/tests/verifyFrontendAuth.ts"
+    "test:auth": "npx tsx src/tests/verifyFrontendAuth.ts",
+    "test:api-url": "npx tsx src/tests/verifyApiUrlConfig.ts"
   },
   "dependencies": {
     "framer-motion": "^14.14.0",
@@ -15,7 +16,8 @@
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "recharts": "^3.10.1"
+    "recharts": "^3.10.1",
+    "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
@@ -26,5 +28,8 @@
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "overrides": {
+    "minimatch": "^11.0.9"
   }
 }

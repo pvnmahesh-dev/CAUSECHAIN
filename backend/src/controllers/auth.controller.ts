@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { Prisma, UserRole } from '@prisma/client';
+import { Prisma, UserRole } from '../lib/prisma';
 import prisma from '../config/database';
 import { config } from '../config/env';
 import { hashPassword, verifyPassword, validatePasswordPolicy } from '../utils/password';
@@ -17,8 +17,40 @@ import {
   ExpiredTokenError,
   UserInactiveError,
 } from '../errors/auth.errors';
+import { OAuthReauthenticationRequiredError } from '../errors/oauth.errors';
+import { googleOAuthService } from '../services/auth/googleOAuth.service';
+import { realtimeService } from '../realtime/realtime.service';
+import { createOAuthLinkBindingToken, hashOAuthState } from '../utils/oauthCrypto.util';
 
 export const REFRESH_COOKIE_NAME = 'refreshToken';
+export const OAUTH_LINK_COOKIE_NAME = 'oauthLinkBinding';
+const OAUTH_LINK_BINDING_MAX_AGE_SECONDS = 300;
+
+export function getOAuthLinkCookieOptions(
+  nodeEnv: string = config.nodeEnv,
+  maxAgeMs: number = OAUTH_LINK_BINDING_MAX_AGE_SECONDS * 1000
+) {
+  const isProduction = nodeEnv === 'production';
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    // SameSite=Lax allows top-level cross-site GET redirects from accounts.google.com
+    // back to /api/auth/google/callback while blocking cross-site XHR/POST CSRF.
+    sameSite: 'lax' as const,
+    path: '/api/auth/google/callback',
+    maxAge: maxAgeMs,
+  };
+}
+
+export function getOAuthLinkClearCookieOptions(nodeEnv: string = config.nodeEnv) {
+  const isProduction = nodeEnv === 'production';
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: 'lax' as const,
+    path: '/api/auth/google/callback',
+  };
+}
 
 export function getRefreshCookieOptions(nodeEnv: string = config.nodeEnv) {
   const isProduction = nodeEnv === 'production';
@@ -148,11 +180,13 @@ export class AuthController {
       }
 
       // Mint initial access token
+      const nowSec = Math.floor(Date.now() / 1000);
       const accessToken = signAccessToken({
         sub: user.id,
         email: user.email,
         name: user.name,
         globalRole: user.role,
+        auth_time: nowSec,
       });
 
       // Generate root refresh token pair
@@ -206,8 +240,8 @@ export class AuthController {
         where: { email: normalizedEmail },
       });
 
-      // Constant-time defense against user enumeration: run dummy Argon2id verify if user not found
-      if (!user) {
+      // Constant-time defense against user enumeration: run dummy Argon2id verify if user not found or has no password
+      if (!user || !user.passwordHash) {
         await verifyPassword(
           '$argon2id$v=19$m=65536,t=3,p=4$dummySaltString123$dummyHashOutputValue456',
           normalizedPassword
@@ -248,11 +282,13 @@ export class AuthController {
       loginRateLimiter.reset(req);
 
       // Issue access token (15m lifetime)
+      const nowSec = Math.floor(Date.now() / 1000);
       const accessToken = signAccessToken({
         sub: user.id,
         email: user.email,
         name: user.name,
         globalRole: user.role,
+        auth_time: nowSec,
       });
 
       // Generate root refresh token for new session family
@@ -311,12 +347,13 @@ export class AuthController {
             throw new UserInactiveError();
           }
 
-          // Mint fresh access token
+          // Mint fresh access token, preserving original authentication timestamp across refresh
           const accessToken = signAccessToken({
             sub: user.id,
             email: user.email,
             name: user.name,
             globalRole: user.role,
+            auth_time: rotationResult.authTime,
           });
 
           // Set rotated child refresh token in HttpOnly cookie
@@ -389,6 +426,7 @@ export class AuthController {
           const tokenRecord = await refreshTokenRepository.findByHash(tokenHash);
           if (tokenRecord) {
             await refreshTokenRepository.revokeFamily(tokenRecord.familyId);
+            realtimeService.revokeUserSessions(tokenRecord.userId, 'LOGOUT');
           }
         } catch {
           // Ignore invalid hash formats during logout
@@ -418,6 +456,7 @@ export class AuthController {
       }
 
       await refreshTokenRepository.revokeAllUserTokens(user.id);
+      realtimeService.revokeUserSessions(user.id, 'LOGOUT_ALL');
       res.clearCookie(REFRESH_COOKIE_NAME, getClearCookieOptions());
 
       res.status(200).json({
@@ -476,6 +515,234 @@ export class AuthController {
         status: 'success',
         statusCode: 200,
         user,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * Initiates Google OAuth login flow.
+   */
+  async initiateGoogleLogin(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const appRedirectUrl = (req.query.redirect as string) || null;
+      const { authUrl } = await googleOAuthService.generateAuthUrl({
+        appRedirectUrl,
+      });
+
+      if (req.headers.accept?.includes('application/json')) {
+        res.status(200).json({
+          status: 'success',
+          statusCode: 200,
+          authUrl,
+        });
+        return;
+      }
+
+      res.redirect(authUrl);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * Initiates Google OAuth account linking for an authenticated user.
+   */
+  async initiateGoogleLink(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userContext = req.user;
+      if (!userContext) {
+        throw new AuthenticationRequiredError();
+      }
+
+      // Freshness Window: Require recent reauthentication (5 minutes / 300 seconds)
+      const MAX_REAUTH_AGE_SECONDS = 300;
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      const authTime = userContext.authTime;
+
+      // Fail-closed verification: auth_time must be present, valid number, not in future > 60s, and <= 300s old
+      if (
+        typeof authTime !== 'number' ||
+        Number.isNaN(authTime) ||
+        authTime > nowSeconds + 60 ||
+        nowSeconds - authTime > MAX_REAUTH_AGE_SECONDS
+      ) {
+        throw new OAuthReauthenticationRequiredError(
+          'Recent reauthentication is required to link an external identity. Please log in again.'
+        );
+      }
+
+      const appRedirectUrl = (req.body?.redirect as string) || (req.query.redirect as string) || '/settings';
+      const { authUrl, state } = await googleOAuthService.generateAuthUrl({
+        targetUserId: userContext.id,
+        appRedirectUrl,
+      });
+
+      const remainingWindowSec = Math.max(
+        1,
+        MAX_REAUTH_AGE_SECONDS - Math.max(0, nowSeconds - authTime)
+      );
+      const bindingToken = createOAuthLinkBindingToken(
+        {
+          uid: userContext.id,
+          authTime,
+          txStateHash: hashOAuthState(state),
+          exp: nowSeconds + remainingWindowSec,
+        },
+        config.oauth.transactionSecret
+      );
+
+      if (typeof res.cookie === 'function') {
+        res.cookie(
+          OAUTH_LINK_COOKIE_NAME,
+          bindingToken,
+          getOAuthLinkCookieOptions(config.nodeEnv, remainingWindowSec * 1000)
+        );
+      }
+
+      res.status(200).json({
+        status: 'success',
+        statusCode: 200,
+        authUrl,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * Handles Google OAuth callback (both Login and Account Linking).
+   */
+  async handleGoogleCallback(req: Request, res: Response, next: NextFunction): Promise<void> {
+    const rawLinkBinding =
+      typeof req.cookies?.[OAUTH_LINK_COOKIE_NAME] === 'string'
+        ? req.cookies[OAUTH_LINK_COOKIE_NAME]
+        : null;
+
+    // Single-use cleanup of the linking binding cookie regardless of outcome
+    if (rawLinkBinding && typeof res.clearCookie === 'function') {
+      res.clearCookie(OAUTH_LINK_COOKIE_NAME, getOAuthLinkClearCookieOptions());
+    }
+
+    try {
+      const code = req.query.code as string;
+      const state = req.query.state as string;
+      const currentUserId = req.user?.id || null;
+      const currentUserAuthTime = req.user?.authTime ?? null;
+
+      const result = await googleOAuthService.handleCallback({
+        code,
+        state,
+        currentUserId,
+        currentUserAuthTime,
+        linkBindingToken: rawLinkBinding,
+      });
+
+      // Reset login rate limiter on successful authentication
+      loginRateLimiter.reset(req);
+
+      // Issue access token (15m lifetime)
+      const nowSec = Math.floor(Date.now() / 1000);
+      const accessToken = signAccessToken({
+        sub: result.user.id,
+        email: result.user.email,
+        name: result.user.name,
+        globalRole: result.user.role,
+        auth_time: nowSec,
+      });
+
+      // Generate root refresh token for new session family
+      const { rawToken, tokenHash } = generateRefreshTokenPair();
+      await refreshTokenRepository.create({
+        tokenHash,
+        userId: result.user.id,
+      });
+
+      // Set HttpOnly refresh token cookie
+      res.cookie(REFRESH_COOKIE_NAME, rawToken, getRefreshCookieOptions());
+
+      if (req.headers.accept?.includes('application/json')) {
+        res.status(200).json({
+          status: 'success',
+          statusCode: 200,
+          accessToken,
+          user: result.user,
+          isNewLink: result.isNewLink,
+          redirect: result.appRedirectUrl,
+        });
+        return;
+      }
+
+      // Browser navigation redirect to frontend callback handler
+      const targetDestination = new URL('/auth/callback', config.oauth.frontendUrl);
+      targetDestination.searchParams.set('success', 'true');
+      if (result.appRedirectUrl) {
+        targetDestination.searchParams.set('redirect', result.appRedirectUrl);
+      }
+      res.redirect(targetDestination.toString());
+    } catch (err: any) {
+      if (req.headers.accept?.includes('application/json')) {
+        return next(err);
+      }
+
+      // Browser redirect to login with sanitized error code (never leak secrets/tokens)
+      const errorCode = err?.code || 'OAUTH_FAILED';
+      const targetLogin = new URL('/login', config.oauth.frontendUrl);
+      targetLogin.searchParams.set('error', errorCode);
+      res.redirect(targetLogin.toString());
+    }
+  }
+
+  /**
+   * Retrieves all linked federated identities for the authenticated user.
+   */
+  async getIdentities(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userContext = req.user;
+      if (!userContext) {
+        throw new AuthenticationRequiredError();
+      }
+
+      const identities = await googleOAuthService.getIdentities(userContext.id);
+      res.status(200).json({
+        status: 'success',
+        statusCode: 200,
+        identities,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * Unlinks an identity for the authenticated user with safeguard enforcement.
+   */
+  async unlinkIdentity(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userContext = req.user;
+      if (!userContext) {
+        throw new AuthenticationRequiredError();
+      }
+
+      const identityParam = req.params.identityId;
+      const identityId = Array.isArray(identityParam) ? identityParam[0] : identityParam;
+      if (!identityId) {
+        res.status(400).json({
+          status: 'error',
+          statusCode: 400,
+          message: 'Identity ID is required.',
+          code: 'MISSING_IDENTITY_ID',
+        });
+        return;
+      }
+
+      await googleOAuthService.unlinkIdentity(userContext.id, identityId);
+
+      res.status(200).json({
+        status: 'success',
+        statusCode: 200,
+        message: 'Federated identity successfully unlinked.',
       });
     } catch (err) {
       next(err);

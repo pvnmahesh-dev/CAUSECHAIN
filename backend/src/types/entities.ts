@@ -1,4 +1,4 @@
-import { Decision } from '@prisma/client';
+import { Decision } from '../lib/prisma';
 import { IEvidenceDocument } from '../models/evidenceDocument.model';
 
 declare global {

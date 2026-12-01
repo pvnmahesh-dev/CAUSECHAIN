@@ -19,7 +19,7 @@ import prisma from '../config/database';
 import { connectMongo } from '../config/mongo';
 import { signAccessToken } from '../utils/jwt';
 import { hashPassword } from '../utils/password';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../lib/prisma';
 import { EvidenceDocumentModel } from '../models/evidenceDocument.model';
 import { createApp } from '../server';
 

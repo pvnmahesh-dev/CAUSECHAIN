@@ -1,4 +1,4 @@
-import { User, UserRole, Prisma } from '@prisma/client';
+import { User, UserRole, Prisma } from '../lib/prisma';
 import prisma from '../config/database';
 
 export interface CreateUserData {

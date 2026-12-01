@@ -4,7 +4,7 @@ import React from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { DemoDataBanner } from '@/components/common/DemoDataBanner';
 import { RevisionComparisonView } from '@/components/timemachine/RevisionComparisonView';
-import { History, GitCommit, ShieldCheck } from 'lucide-react';
+import { History } from 'lucide-react';
 
 export default function TimeMachinePage() {
   return (

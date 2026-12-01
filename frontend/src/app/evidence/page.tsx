@@ -16,12 +16,7 @@ import {
   FileText,
   FileSpreadsheet,
   FileCode,
-  ShieldCheck,
   ChevronRight,
-  Hash,
-  Download,
-  AlertTriangle,
-  ExternalLink,
 } from 'lucide-react';
 
 export default function EvidenceVaultPage() {

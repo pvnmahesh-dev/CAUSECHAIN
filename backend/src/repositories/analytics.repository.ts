@@ -1,4 +1,5 @@
 import prisma from '../config/database';
+import { isMongoConnected } from '../config/mongo';
 import { EvidenceDocumentModel } from '../models/evidenceDocument.model';
 
 export interface ProjectAnalyticsData {
@@ -26,6 +27,7 @@ export interface ProjectAnalyticsData {
   riskDistribution: Array<{ range: string; count: number }>;
   timeline: Array<{ month: string; created: number; approved: number }>;
   evidenceMetrics: {
+    status?: 'available' | 'deferred';
     totalDocuments: number;
     activeDocuments: number;
     stagedDocuments: number;
@@ -36,6 +38,11 @@ export interface ProjectAnalyticsData {
       unverified: number;
     };
     avgConfidenceScore: number;
+  };
+  dataSourceStatus?: {
+    relationalDecisions: 'available';
+    evidenceDocuments: 'available' | 'deferred';
+    telemetrySnapshots: 'available' | 'deferred';
   };
 }
 
@@ -87,7 +94,7 @@ export class AnalyticsRepository {
         elev_count: number;
         crit_count: number;
       }>>`
-        SELECT 
+        SELECT
           AVG(risk_score)::float AS avg_risk,
           MAX(risk_score)::int AS max_risk,
           COUNT(*)::int AS total,
@@ -135,7 +142,7 @@ export class AnalyticsRepository {
       `,
       // Timeline: decisions created by month (last 6 months)
       prisma.$queryRaw<Array<{ month: string; created: number; approved: number }>>`
-        SELECT 
+        SELECT
           TO_CHAR(d.created_at, 'Mon YYYY') AS month,
           DATE_TRUNC('month', d.created_at) AS sort_month,
           COUNT(d.id)::int AS created,
@@ -201,7 +208,9 @@ export class AnalyticsRepository {
     }));
 
     // 2. Document Evidence Metrics via MongoDB Aggregation Pipeline
-    let evidenceMetrics = {
+    const isMongoAvailable = isMongoConnected();
+    let evidenceMetrics: ProjectAnalyticsData['evidenceMetrics'] = {
+      status: isMongoAvailable ? 'available' : 'deferred',
       totalDocuments: 0,
       activeDocuments: 0,
       stagedDocuments: 0,
@@ -214,8 +223,9 @@ export class AnalyticsRepository {
       avgConfidenceScore: 0,
     };
 
-    try {
-      const mongoAgg = await EvidenceDocumentModel.aggregate([
+    if (isMongoAvailable) {
+      try {
+        const mongoAgg = await EvidenceDocumentModel.aggregate([
         { $match: { project_id: projectId, ingestion_status: { $ne: 'quarantined' } } },
         {
           $group: {
@@ -247,6 +257,7 @@ export class AnalyticsRepository {
       if (mongoAgg.length > 0) {
         const row = mongoAgg[0];
         evidenceMetrics = {
+          status: 'available',
           totalDocuments: row.total || 0,
           activeDocuments: row.active || 0,
           stagedDocuments: row.staged || 0,
@@ -262,6 +273,7 @@ export class AnalyticsRepository {
     } catch {
       // In case MongoDB collection is empty or during test isolation
     }
+  }
 
     return {
       summary: {
@@ -294,6 +306,11 @@ export class AnalyticsRepository {
       riskDistribution,
       timeline,
       evidenceMetrics,
+      dataSourceStatus: {
+        relationalDecisions: 'available',
+        evidenceDocuments: isMongoAvailable ? 'available' : 'deferred',
+        telemetrySnapshots: isMongoAvailable ? 'available' : 'deferred',
+      },
     };
   }
 
@@ -312,7 +329,7 @@ export class AnalyticsRepository {
         risk_score: number;
         in_degree: number;
       }>>`
-        SELECT 
+        SELECT
           d.id,
           d.code,
           d.title,
@@ -335,7 +352,7 @@ export class AnalyticsRepository {
         risk_score: number;
         out_degree: number;
       }>>`
-        SELECT 
+        SELECT
           d.id,
           d.code,
           d.title,
@@ -367,7 +384,7 @@ export class AnalyticsRepository {
     const rawSql =
       field === 'category'
         ? prisma.$queryRaw<Array<{ key: string; count: number; avg_risk: number; max_risk: number }>>`
-            SELECT 
+            SELECT
               category::text AS key,
               COUNT(id)::int AS count,
               ROUND(AVG(risk_score)::numeric, 1)::float AS avg_risk,
@@ -379,7 +396,7 @@ export class AnalyticsRepository {
           `
         : field === 'status'
         ? prisma.$queryRaw<Array<{ key: string; count: number; avg_risk: number; max_risk: number }>>`
-            SELECT 
+            SELECT
               status::text AS key,
               COUNT(id)::int AS count,
               ROUND(AVG(risk_score)::numeric, 1)::float AS avg_risk,
@@ -390,7 +407,7 @@ export class AnalyticsRepository {
             ORDER BY count DESC;
           `
         : prisma.$queryRaw<Array<{ key: string; count: number; avg_risk: number; max_risk: number }>>`
-            SELECT 
+            SELECT
               priority::text AS key,
               COUNT(id)::int AS count,
               ROUND(AVG(risk_score)::numeric, 1)::float AS avg_risk,

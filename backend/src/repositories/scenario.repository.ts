@@ -1,4 +1,4 @@
-import { Scenario, RecommendationLevel, Prisma } from '@prisma/client';
+import { Scenario, RecommendationLevel, Prisma } from '../lib/prisma';
 import prisma from '../config/database';
 
 export interface CreateScenarioData {

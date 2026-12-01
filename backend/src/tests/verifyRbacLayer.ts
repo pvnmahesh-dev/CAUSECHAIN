@@ -18,7 +18,7 @@ import prisma from '../config/database';
 import { projectRepository } from '../repositories/project.repository';
 import { signAccessToken } from '../utils/jwt';
 import { hashPassword } from '../utils/password';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../lib/prisma';
 
 /**
  * CAUSECHAIN Phase 3.3.2 / Milestone 5

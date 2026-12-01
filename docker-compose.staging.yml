@@ -1,0 +1,103 @@
+# ==============================================================================
+# CAUSECHAIN Staging Environment Docker Compose Architecture
+#
+# Workstream 3 & 4: Staging Deployment Readiness (Phase 5.3.7)
+#
+# ARCHITECTURAL DESIGN & ISOLATION INVARIANTS:
+# 1. Multi-Stage Non-Root Containers:
+#    - Backend executes under unprivileged 'node' user (UID 1000).
+#    - Frontend executes under unprivileged 'nextjs' user (UID 1001).
+# 2. Network Topology & Database Routing:
+#    - Uses 'host.docker.internal' gateway mapping to securely access the host's
+#      PostgreSQL container 'causechain-postgres' and MongoDB service without
+#      spawning duplicate database containers.
+#    - Staging targets isolated databases: 'causechain_staging'.
+# 3. Port Offset:
+#    - Backend staging maps to host port 5001 (container port 5000).
+#    - Frontend staging maps to host port 3001 (container port 3000).
+# 4. Storage Isolation:
+#    - Isolated persistent staging volumes for evidence and backups.
+# ==============================================================================
+
+name: causechain-staging
+
+services:
+  # --- Staging Backend API Service ---
+  backend-staging:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: causechain-backend-staging
+    restart: unless-stopped
+    ports:
+      - "5001:5000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - NODE_ENV=production
+      - APP_ENV=staging
+      - PORT=5000
+      - CORS_ORIGIN=http://localhost:3001,https://staging.causechain.org
+      - TRUST_PROXY=${STAGING_TRUST_PROXY:-false}
+      # PostgreSQL staging database connection (isolated database within existing postgres container)
+      - DATABASE_URL=${STAGING_DATABASE_URL:?Set STAGING_DATABASE_URL in the root .env file}
+      # MongoDB staging database connection (isolated database within existing mongo service)
+      - MONGODB_URI=${STAGING_MONGODB_URI:?Set STAGING_MONGODB_URI in the root .env file}
+      - JWT_SECRET=${STAGING_JWT_SECRET:?Set STAGING_JWT_SECRET in the root .env file}
+      - BACKUP_HMAC_SECRET=${STAGING_BACKUP_HMAC_SECRET:?Set STAGING_BACKUP_HMAC_SECRET in the root .env file}
+      # Payment Gateway (Razorpay Test Mode)
+      - RAZORPAY_KEY_ID=${STAGING_RAZORPAY_KEY_ID:?Set staging Razorpay test key ID}
+      - RAZORPAY_KEY_SECRET=${STAGING_RAZORPAY_KEY_SECRET:?Set staging Razorpay test secret}
+      - RAZORPAY_WEBHOOK_SECRET=${STAGING_RAZORPAY_WEBHOOK_SECRET:?Set staging Razorpay webhook secret}
+      # Google OAuth & Identity Federation
+      - GOOGLE_CLIENT_ID=${STAGING_GOOGLE_CLIENT_ID:?Set staging Google OAuth client ID}
+      - GOOGLE_CLIENT_SECRET=${STAGING_GOOGLE_CLIENT_SECRET:?Set staging Google OAuth client secret}
+      - GOOGLE_REDIRECT_URI=https://staging-api.causechain.org/api/auth/google/callback
+      - FRONTEND_URL=https://staging.causechain.org
+      - OAUTH_TRANSACTION_SECRET=${STAGING_OAUTH_TRANSACTION_SECRET:?Set staging OAuth transaction secret}
+      - REDIS_ENABLED=false
+      - REDIS_URL=redis://host.docker.internal:6379
+    volumes:
+      - staging-evidence-data:/app/storage/evidence
+      - staging-backup-data:/app/backups
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:5000/api/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # --- Staging Frontend Application ---
+  frontend-staging:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=https://staging-api.causechain.org
+    container_name: causechain-frontend-staging
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - NODE_ENV=production
+      - APP_ENV=staging
+      - PORT=3000
+      - NEXT_PUBLIC_API_URL=https://staging-api.causechain.org
+    depends_on:
+      backend-staging:
+        condition: service_healthy
+        required: true
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  staging-evidence-data:
+    name: causechain-staging-evidence-data
+  staging-backup-data:
+    name: causechain-staging-backup-data

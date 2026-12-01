@@ -27,7 +27,7 @@ import { decisionRepository } from '../repositories/decision.repository';
 import { projectRepository } from '../repositories/project.repository';
 import { userRepository } from '../repositories/user.repository';
 import { TestClock } from '../utils/clock';
-import { UserRole, ProjectStatus, DecisionStatus, DecisionPriority, DecisionCategory } from '@prisma/client';
+import { UserRole, ProjectStatus, DecisionStatus, DecisionPriority, DecisionCategory } from '../lib/prisma';
 
 interface TestResult {
   stepNumber: number;
@@ -155,7 +155,7 @@ export async function runHybridVerificationSuite(): Promise<boolean> {
     // -----------------------------------------------------------------
     // Scenario 1: Successful Upload
     // -----------------------------------------------------------------
-    const sampleContent1 = `Empirical Load Test ${timestamp}: HNSW vector search latency bounded under 4.2ms at 25k concurrency.`;
+    const sampleContent1 = `%PDF-1.4\nEmpirical Load Test ${timestamp}: HNSW vector search latency bounded under 4.2ms at 25k concurrency.`;
     const expectedHash1 = crypto.createHash('sha256').update(sampleContent1).digest('hex');
 
     const uploadResult1 = await ingestionService.ingestEvidence({
@@ -226,7 +226,7 @@ export async function runHybridVerificationSuite(): Promise<boolean> {
     // -----------------------------------------------------------------
     // Scenario 5: PostgreSQL Transaction Failure (Pre-Commit Rollback)
     // -----------------------------------------------------------------
-    const sampleContent5 = `Pre-commit failure test payload ${timestamp} - should be rolled back completely`;
+    const sampleContent5 = `%PDF-1.4\nPre-commit failure test payload ${timestamp} - should be rolled back completely`;
     const hash5 = crypto.createHash('sha256').update(sampleContent5).digest('hex');
     let preCommitCaught = false;
 
@@ -262,7 +262,7 @@ export async function runHybridVerificationSuite(): Promise<boolean> {
     // -----------------------------------------------------------------
     // Scenario 6: MongoDB Metadata Creation Failure (Pre-Commit Rollback)
     // -----------------------------------------------------------------
-    const sampleContent6 = `MongoDB failure payload ${timestamp} - file should be removed from disk`;
+    const sampleContent6 = `%PDF-1.4\nMongoDB failure payload ${timestamp} - file should be removed from disk`;
     const hash6 = crypto.createHash('sha256').update(sampleContent6).digest('hex');
     let mongoFailCaught = false;
 
@@ -301,7 +301,7 @@ export async function runHybridVerificationSuite(): Promise<boolean> {
     try {
       await ingestionService.ingestEvidence(
         {
-          stream: Readable.from(Buffer.from('Staging fail test')),
+          stream: Readable.from(Buffer.from('%PDF-1.4\nStaging fail test')),
           originalFilename: 'staging_fail.pdf',
           mimeType: 'application/pdf',
           projectId: testProject.id,
@@ -327,7 +327,7 @@ export async function runHybridVerificationSuite(): Promise<boolean> {
     // -----------------------------------------------------------------
     // Scenario 8: Promotion Failure After PostgreSQL Commit (Post-Commit Boundary)
     // -----------------------------------------------------------------
-    const sampleContent8 = `Post-commit lag payload ${timestamp}: PG committed, promotion delayed`;
+    const sampleContent8 = `%PDF-1.4\nPost-commit lag payload ${timestamp}: PG committed, promotion delayed`;
     const hash8 = crypto.createHash('sha256').update(sampleContent8).digest('hex');
 
     const uploadResult8 = await ingestionService.ingestEvidence(
@@ -400,7 +400,7 @@ export async function runHybridVerificationSuite(): Promise<boolean> {
     // -----------------------------------------------------------------
     // Scenario 11: Concurrent Duplicate Upload
     // -----------------------------------------------------------------
-    const concurrentContent = `Concurrent stress payload ${timestamp} for simultaneous deduplication test`;
+    const concurrentContent = `%PDF-1.4\nConcurrent stress payload ${timestamp} for simultaneous deduplication test`;
     const concurrentHash = crypto.createHash('sha256').update(concurrentContent).digest('hex');
 
     const [concResultA, concResultB] = await Promise.all([
@@ -746,7 +746,7 @@ export async function runHybridVerificationSuite(): Promise<boolean> {
     // -----------------------------------------------------------------
     // Scenario 20: Concurrent Upload and Quarantine
     // -----------------------------------------------------------------
-    const s20Content = `Scenario 20 Concurrent Upload and Quarantine Content ${timestamp}`;
+    const s20Content = `%PDF-1.4\nScenario 20 Concurrent Upload and Quarantine Content ${timestamp}`;
     const s20Hash = crypto.createHash('sha256').update(s20Content).digest('hex');
 
     const s20InitialUpload = await ingestionService.ingestEvidence({
@@ -796,7 +796,7 @@ export async function runHybridVerificationSuite(): Promise<boolean> {
     // -----------------------------------------------------------------
     // Scenario 21: Concurrent Duplicate Uploads (Controlled Barrier)
     // -----------------------------------------------------------------
-    const s21Content = `Scenario 21 Concurrent Duplicate Content ${timestamp}`;
+    const s21Content = `%PDF-1.4\nScenario 21 Concurrent Duplicate Content ${timestamp}`;
     const s21Hash = crypto.createHash('sha256').update(s21Content).digest('hex');
 
     const [s21ResA, s21ResB] = await Promise.all([
@@ -948,7 +948,7 @@ export async function runHybridVerificationSuite(): Promise<boolean> {
     // -----------------------------------------------------------------
     // Scenario 25: Recovery from Interrupted Quarantine or Promotion
     // -----------------------------------------------------------------
-    const s25Content = `Scenario 25 Quarantine Recovery Content ${timestamp}`;
+    const s25Content = `%PDF-1.4\nScenario 25 Quarantine Recovery Content ${timestamp}`;
     const s25Hash = crypto.createHash('sha256').update(s25Content).digest('hex');
     const s25QuarantineFilename = `${s25Hash}_${Date.now()}_test.quarantine`;
     const s25QuarantinePath = path.join(testStorageRoot, '.quarantine', s25QuarantineFilename);
@@ -1006,7 +1006,7 @@ export async function runHybridVerificationSuite(): Promise<boolean> {
     // E. Resume deletion
     // Expected result: Committed reference must NEVER point to a missing or quarantined file.
     // -----------------------------------------------------------------
-    const s26Content = `Critical Deletion Race Content ${timestamp}`;
+    const s26Content = `%PDF-1.4\nCritical Deletion Race Content ${timestamp}`;
     const s26Hash = crypto.createHash('sha256').update(s26Content).digest('hex');
 
     // Initial upload linked to testDecision1
@@ -1082,7 +1082,7 @@ export async function runHybridVerificationSuite(): Promise<boolean> {
     // D. Resume purge
     // Expected result: Committed reference must NEVER point to a permanently deleted file.
     // -----------------------------------------------------------------
-    const s27Content = `Critical Purge Race Content ${timestamp}`;
+    const s27Content = `%PDF-1.4\nCritical Purge Race Content ${timestamp}`;
     const s27Hash = crypto.createHash('sha256').update(s27Content).digest('hex');
 
     // Stage, link, and then legitimately delete to put file into quarantine

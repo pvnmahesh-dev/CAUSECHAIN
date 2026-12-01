@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, GitPullRequestDraft, FolderGit2, Archive, ArrowRight, X } from 'lucide-react';
+import { Search, FolderGit2, Archive, ArrowRight, X } from 'lucide-react';
 import { DEMO_DECISIONS, DEMO_PROJECTS, DEMO_EVIDENCE } from '@/data/mockData';
 import { fetchProjects, searchProject } from '@/services/api';
 

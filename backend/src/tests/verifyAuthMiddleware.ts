@@ -16,10 +16,11 @@ import http from 'http';
 import jwt from 'jsonwebtoken';
 import { AddressInfo } from 'net';
 import prisma from '../config/database';
+import { connectMongo, disconnectMongo } from '../config/mongo';
 import { config } from '../config/env';
 import { signAccessToken } from '../utils/jwt';
 import { hashPassword } from '../utils/password';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../lib/prisma';
 
 /**
  * CAUSECHAIN Phase 3.3.2 / Milestone 4
@@ -65,8 +66,9 @@ export async function runAuthMiddlewareVerificationSuite(): Promise<boolean> {
 
   try {
     // -------------------------------------------------------------------------
-    // Setup: Start ephemeral test server on available local port
+    // Setup: Connect to MongoDB and start ephemeral test server on available local port
     // -------------------------------------------------------------------------
+    await connectMongo();
     await new Promise<void>((resolve) => {
       const s = app.listen(0, '127.0.0.1', () => {
         server = s;
@@ -543,6 +545,9 @@ export async function runAuthMiddlewareVerificationSuite(): Promise<boolean> {
       const activeServer = server as http.Server;
       await new Promise<void>((resolve) => activeServer.close(() => resolve()));
     }
+
+    // Teardown: Disconnect MongoDB
+    await disconnectMongo();
 
     // Teardown: Clean up created test users from PostgreSQL
     if (createdUserIds.length > 0) {

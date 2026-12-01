@@ -1,7 +1,7 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../lib/prisma';
 import prisma from '../config/database';
 import { IFileStorageService } from './storage/fileStorage.interface';
-import { localFileStorageService } from './storage/localFileStorage.service';
+import { activeStorageService } from './storage/storageFactory';
 import {
   evidenceDocumentRepository,
   EvidenceDocumentRepository,
@@ -43,7 +43,7 @@ export interface PurgeTestHooks {
 
 export class EvidenceDeletionService {
   constructor(
-    private readonly storageService: IFileStorageService = localFileStorageService,
+    private readonly storageService: IFileStorageService = activeStorageService,
     private readonly evidenceDocRepo: EvidenceDocumentRepository = evidenceDocumentRepository,
     private readonly decisionRepo: DecisionRepository = decisionRepository,
     private readonly db: PrismaClient = prisma,

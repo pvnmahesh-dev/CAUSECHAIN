@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../lib/prisma';
 
 export interface AppError extends Error {
   statusCode?: number;

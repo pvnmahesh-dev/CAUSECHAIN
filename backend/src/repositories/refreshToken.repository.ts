@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { RefreshToken, Prisma } from '@prisma/client';
+import { RefreshToken, Prisma } from '../lib/prisma';
 import prisma from '../config/database';
 import {
   generateRefreshTokenPair,
@@ -31,6 +31,7 @@ export interface RotationResult {
   rawToken?: string;
   familyId?: string;
   userId?: string;
+  authTime?: number;
 }
 
 export interface RotateTokenOptions {
@@ -214,6 +215,7 @@ export class RefreshTokenRepository {
             rawToken: childPair.rawToken,
             familyId,
             userId,
+            authTime: Math.floor(rootCreatedAt.getTime() / 1000),
           };
         }
 

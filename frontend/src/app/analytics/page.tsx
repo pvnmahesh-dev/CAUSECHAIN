@@ -11,7 +11,7 @@ import { CategoryBarChart } from '@/components/analytics/CategoryBarChart';
 import { RiskDistributionChart } from '@/components/analytics/RiskDistributionChart';
 import { Button } from '@/components/common/Button';
 import { getDecisionStats, getEvidenceStats } from '@/data/mockData';
-import { fetchProjects, fetchProjectAnalytics } from '@/services/api';
+import { fetchProjects, fetchProjectAnalytics, ProjectAnalyticsSummaryResponse } from '@/services/api';
 import {
   BarChart3,
   Download,
@@ -24,7 +24,7 @@ import {
 export default function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState('6m');
   const [exportNotice, setExportNotice] = useState<string | null>(null);
-  const [liveAnalytics, setLiveAnalytics] = useState<any | null>(null);
+  const [liveAnalytics, setLiveAnalytics] = useState<ProjectAnalyticsSummaryResponse | null>(null);
 
   useEffect(() => {
     let isMounted = true;

@@ -15,6 +15,7 @@ import {
   subscribeToTokenChanges,
 } from './tokenManager';
 import { defaultRefreshCoordinator } from './tokenRefreshCoordinator';
+import { resolveApiUrl } from '@/lib/config/apiUrl';
 
 export interface UserProfile {
   id: string;
@@ -36,11 +37,13 @@ export interface AuthContextValue {
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
   clearError: () => void;
+  restoreSession: () => Promise<boolean>;
+  initiateGoogleLogin: (redirect?: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+const API_BASE = resolveApiUrl();
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -52,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * Restores authenticated session on initial application load or tab mount.
    * Calls /api/auth/refresh through single-flight coordinator (using HttpOnly cookie).
    */
-  const restoreSession = useCallback(async () => {
+  const restoreSession = useCallback(async (): Promise<boolean> => {
     setIsLoading(true);
     try {
       // 1. Attempt token acquisition via single-flight refresh coordinator
@@ -61,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
         setIsAuthenticated(false);
         setIsLoading(false);
-        return;
+        return false;
       }
 
       // 2. Fetch authenticated profile from authoritative /api/auth/me endpoint
@@ -76,17 +79,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const data = await res.json();
         setUser(data.user);
         setIsAuthenticated(true);
+        return true;
       } else {
         clearAccessToken();
         setUser(null);
         setIsAuthenticated(false);
+        return false;
       }
     } catch {
       // Silent failure on session restoration (user simply remains unauthenticated)
       setUser(null);
       setIsAuthenticated(false);
+      return false;
     } finally {
       setIsLoading(false);
+    }
+  }, []);
+
+  const initiateGoogleLogin = useCallback(async (redirect?: string) => {
+    try {
+      const url = new URL('/api/auth/google', API_BASE);
+      if (redirect) {
+        url.searchParams.set('redirect', redirect);
+      }
+      window.location.href = url.toString();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to initiate Google sign-in';
+      setError(msg);
     }
   }, []);
 
@@ -99,9 +118,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    restoreSession();
-    return () => unsubscribe();
-  }, [restoreSession]);
+    let active = true;
+    const initializeSession = async () => {
+      try {
+        const token = await defaultRefreshCoordinator.getValidAccessToken();
+        if (!active) return;
+        if (!token) {
+          setUser(null);
+          setIsAuthenticated(false);
+          return;
+        }
+
+        const res = await fetch(`${API_BASE}/api/auth/me`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json',
+          },
+        });
+
+        if (!active) return;
+        if (res.ok) {
+          const data = (await res.json()) as { user: UserProfile };
+          setUser(data.user);
+          setIsAuthenticated(true);
+        } else {
+          clearAccessToken();
+          setUser(null);
+          setIsAuthenticated(false);
+        }
+      } catch {
+        if (!active) return;
+        setUser(null);
+        setIsAuthenticated(false);
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void initializeSession();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   /**
    * Logs in with email and password.
@@ -240,6 +301,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logout,
         logoutAll,
         clearError,
+        restoreSession,
+        initiateGoogleLogin,
       }}
     >
       {children}

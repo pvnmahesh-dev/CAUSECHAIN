@@ -1,4 +1,4 @@
-import { Project, ProjectMember, ProjectStatus, Prisma } from '@prisma/client';
+import { Project, ProjectMember, ProjectStatus, Prisma } from '../lib/prisma';
 import prisma from '../config/database';
 import {
   CannotRemoveLastSupervisorError,

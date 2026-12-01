@@ -6,7 +6,7 @@ import {
   DecisionEvidenceRef,
   DecisionRevision,
   Prisma,
-} from '@prisma/client';
+} from '../lib/prisma';
 import prisma from '../config/database';
 import {
   DecisionNotFoundError,

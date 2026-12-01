@@ -54,7 +54,7 @@ async function runSecurityClosureSuite(): Promise<boolean> {
       'production'
     );
   } catch (err: any) {
-    threwNoTls = err.message.includes('sslmode=require');
+    threwNoTls = err.message.includes('sslmode=verify-full') || err.message.includes('strict certificate verification');
   }
   assert(
     threwNoTls,
@@ -71,7 +71,7 @@ async function runSecurityClosureSuite(): Promise<boolean> {
         'production'
       );
     } catch (err: any) {
-      threwInsecure = err.message.includes('sslmode=require');
+      threwInsecure = err.message.includes('sslmode=verify-full') || err.message.includes('strict certificate verification');
     }
     assert(
       threwInsecure,
@@ -80,25 +80,92 @@ async function runSecurityClosureSuite(): Promise<boolean> {
     );
   }
 
-  // 1.3 Insecure certificate validation bypasses rejected
+  // 1.3 sslmode=require rejected by default in production without break-glass flag
+  let threwRequireWithoutOverride = false;
+  const prevAllowWeak = process.env.ALLOW_WEAK_SSLMODE;
+  delete process.env.ALLOW_WEAK_SSLMODE;
+  try {
+    resolveDatabaseUrl(
+      'postgresql://causechain_app:SecretPass123@db.prod.internal:5432/causechain_prod?sslmode=require',
+      'production'
+    );
+  } catch (err: any) {
+    threwRequireWithoutOverride = err.message.includes("Production mandates 'sslmode=verify-full'");
+  }
+  assert(
+    threwRequireWithoutOverride,
+    '1.3 sslmode=require rejected by default in production without ALLOW_WEAK_SSLMODE=true',
+    'Rejects unverified certificate chain'
+  );
+
+  // 1.4 sslmode=require permitted when ALLOW_WEAK_SSLMODE=true override is set
+  process.env.ALLOW_WEAK_SSLMODE = 'true';
+  let allowedWithOverride = false;
+  try {
+    const res = resolveDatabaseUrl(
+      'postgresql://causechain_app:SecretPass123@db.prod.internal:5432/causechain_prod?sslmode=require',
+      'production'
+    );
+    allowedWithOverride = res?.includes('sslmode=require') === true;
+  } catch {
+    allowedWithOverride = false;
+  } finally {
+    if (prevAllowWeak !== undefined) {
+      process.env.ALLOW_WEAK_SSLMODE = prevAllowWeak;
+    } else {
+      delete process.env.ALLOW_WEAK_SSLMODE;
+    }
+  }
+  assert(
+    allowedWithOverride,
+    '1.4 sslmode=require permitted only when explicit ALLOW_WEAK_SSLMODE=true is set',
+    'Documented break-glass override'
+  );
+
+  // 1.5 Insecure certificate validation bypasses rejected
   for (const bypass of ['sslaccept=accept_invalid_certs', 'rejectUnauthorized=false', 'sslrootcert=none']) {
     let threwBypass = false;
     try {
       resolveDatabaseUrl(
-        `postgresql://causechain_app:SecretPass123@db.prod.internal:5432/causechain_prod?sslmode=require&${bypass}`,
+        `postgresql://causechain_app:SecretPass123@db.prod.internal:5432/causechain_prod?sslmode=verify-full&${bypass}`,
         'production'
       );
     } catch (err: any) {
-      threwBypass = err.message.includes('Insecure TLS bypass');
+      threwBypass = err.message.includes('Insecure TLS bypass') || err.message.includes('Invalid sslrootcert');
     }
     assert(
       threwBypass,
-      `1.3 Insecure certificate bypass '${bypass}' rejected in production`,
+      `1.5 Insecure certificate bypass '${bypass}' rejected in production`,
       'Prohibits validation bypass'
     );
   }
 
-  // 1.4 Superuser credentials rejected in production
+  // 1.6 Trusted CA parameter (sslrootcert) validation
+  let threwNullByteCa = false;
+  try {
+    resolveDatabaseUrl(
+      'postgresql://causechain_app:SecretPass123@db.prod.internal:5432/causechain_prod?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca.pem%00malicious',
+      'production'
+    );
+  } catch (err: any) {
+    threwNullByteCa = err.message.includes('Invalid sslrootcert');
+  }
+  assert(
+    threwNullByteCa,
+    '1.6 Poisoned sslrootcert path with null byte rejected',
+    'CA path sanitized'
+  );
+
+  const validCaUrl =
+    'postgresql://causechain_app:AppSecr3tP@ss!@db.prod.internal:5432/causechain_prod?sslmode=verify-full&sslrootcert=/etc/ssl/certs/ca.crt';
+  const resolvedValidCa = resolveDatabaseUrl(validCaUrl, 'production');
+  assert(
+    resolvedValidCa === validCaUrl,
+    '1.7 Valid sslrootcert CA certificate path accepted in production',
+    'Custom CA verified'
+  );
+
+  // 1.8 Superuser credentials rejected in production
   for (const superuser of ['postgres', 'root', 'superuser']) {
     let threwSuperuser = false;
     try {
@@ -111,22 +178,51 @@ async function runSecurityClosureSuite(): Promise<boolean> {
     }
     assert(
       threwSuperuser,
-      `1.4 Superuser '${superuser}' rejected for application DATABASE_URL`,
+      `1.8 Superuser '${superuser}' rejected for application DATABASE_URL`,
       'Enforces least privilege'
     );
   }
 
-  // 1.5 Valid least-privilege application URL with TLS accepted
+  // 1.9 Superuser override with ALLOW_SUPERUSER_DB=true
+  process.env.ALLOW_SUPERUSER_DB = 'true';
+  let allowedSuperuserOverride = false;
+  try {
+    const res = resolveDatabaseUrl(
+      'postgresql://postgres:AdminPassword123@db.prod.internal:5432/causechain_prod?sslmode=verify-full',
+      'production'
+    );
+    allowedSuperuserOverride = res?.includes('postgres') === true;
+  } catch {
+    allowedSuperuserOverride = false;
+  } finally {
+    delete process.env.ALLOW_SUPERUSER_DB;
+  }
+  assert(
+    allowedSuperuserOverride,
+    '1.9 Superuser permitted when ALLOW_SUPERUSER_DB=true is explicitly set',
+    'Break-glass override'
+  );
+
+  // 1.10 Valid least-privilege application URL with sslmode=verify-full and sslmode=verify-ca accepted
   const validAppUrl =
     'postgresql://causechain_app:AppSecr3tP@ss!@db.prod.internal:5432/causechain_prod?sslmode=verify-full';
   const resolvedValidApp = resolveDatabaseUrl(validAppUrl, 'production');
   assert(
     resolvedValidApp === validAppUrl,
-    '1.5 Valid application database user with sslmode=verify-full accepted',
-    'TLS verified'
+    '1.10 Valid application database user with sslmode=verify-full accepted',
+    'Strict TLS verified'
   );
 
-  // 1.6 Migration database URL validation
+  const validVerifyCaUrl =
+    'postgresql://causechain_app:AppSecr3tP@ss!@db.prod.internal:5432/causechain_prod?sslmode=verify-ca';
+  const resolvedVerifyCa = resolveDatabaseUrl(validVerifyCaUrl, 'production');
+  assert(
+    resolvedVerifyCa === validVerifyCaUrl,
+    '1.11 Valid application database user with sslmode=verify-ca accepted',
+    'CA chain verified'
+  );
+
+  // 1.12 Migration database URL validation
   let threwMigrateNoTls = false;
   try {
     resolveMigrationDatabaseUrl(
@@ -134,12 +230,21 @@ async function runSecurityClosureSuite(): Promise<boolean> {
       'production'
     );
   } catch (err: any) {
-    threwMigrateNoTls = err.message.includes('sslmode=require');
+    threwMigrateNoTls = err.message.includes('sslmode=verify-full') || err.message.includes('strict certificate verification');
   }
   assert(
     threwMigrateNoTls,
-    '1.6 Migration DATABASE_URL requires TLS in production',
+    '1.12 Migration DATABASE_URL requires strict TLS in production',
     'DDL user guarded'
+  );
+
+  const validMigrationUrl =
+    'postgresql://causechain_migrator:Migr@te123@db.prod.internal:5432/causechain_prod?sslmode=verify-full';
+  const resolvedMigration = resolveMigrationDatabaseUrl(validMigrationUrl, 'production');
+  assert(
+    resolvedMigration === validMigrationUrl,
+    '1.13 Valid migration DATABASE_URL with sslmode=verify-full accepted',
+    'Migration TLS verified'
   );
 
   // -------------------------------------------------------------------------

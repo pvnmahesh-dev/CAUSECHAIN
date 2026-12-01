@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { config } from '../../config/env';
 import prisma from '../../config/database';
+import { isMongoConnected } from '../../config/mongo';
 import EvidenceDocumentModel from '../../models/evidenceDocument.model';
 import { AgentRole, IAgentFinding } from '../../models/aiAgentRun.model';
 import { aiAgentRunRepository } from '../../repositories/mongo/aiAgentRun.repository';
@@ -33,12 +34,14 @@ export interface DeliberateOptions {
 
 export class CouncilOrchestrator {
   private provider: IGeminiProvider;
+  private hasCustomProvider: boolean;
   private chronos: ChronosAgent;
   private veritas: VeritasAgent;
   private sentron: SentronAgent;
   private athena: AthenaAgent;
 
   constructor(provider?: IGeminiProvider) {
+    this.hasCustomProvider = Boolean(provider);
     this.provider = provider || getGeminiProvider();
     this.chronos = new ChronosAgent(this.provider);
     this.veritas = new VeritasAgent(this.provider);
@@ -50,6 +53,12 @@ export class CouncilOrchestrator {
     const { projectId, decisionId, onEvent, forceMock } = options;
     const startTime = Date.now();
     const sessionId = `COUNCIL-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+
+    const isProd = process.env.NODE_ENV === 'production';
+    const isStaging = process.env.APP_ENV === 'staging';
+    if (isProd && !isStaging && !this.hasCustomProvider && !forceMock && !config.geminiApiKey) {
+      throw new Error('FATAL: GEMINI_API_KEY must be configured for AI Council deliberation in production.');
+    }
 
     if (forceMock) {
       this.provider = getGeminiProvider(true);
@@ -102,16 +111,18 @@ export class CouncilOrchestrator {
       ...inboundRels.map((r) => ({ code: r.sourceDecision.code, title: r.sourceDecision.title, type: `${r.type} (inbound)` })),
     ];
 
-    // Evidence enrichment from MongoDB
+    // Evidence enrichment from MongoDB (skipped when MongoDB is deferred or disconnected)
     const checksums = decision.evidenceRefs.map((r) => r.checksumSha256);
     let mongoDocs: any[] = [];
-    try {
-      mongoDocs = await EvidenceDocumentModel.find({
-        project_id: projectId,
-        checksum_sha256: { $in: checksums },
-      }).lean();
-    } catch {
-      // Document metadata optional
+    if (isMongoConnected()) {
+      try {
+        mongoDocs = await EvidenceDocumentModel.find({
+          project_id: projectId,
+          checksum_sha256: { $in: checksums },
+        }).lean();
+      } catch {
+        // Document metadata optional
+      }
     }
     const docMap = new Map(mongoDocs.map((d: any) => [d.checksum_sha256, d]));
 
@@ -163,6 +174,14 @@ export class CouncilOrchestrator {
       ragEvidence: ragContextBundle.evidenceSnippets,
     };
 
+    const isDegraded = !isMongoConnected();
+    const degradedNotice = isDegraded
+      ? {
+          isDegraded: true,
+          reason: 'MongoDB is unavailable or deferred. Evidence enrichment and dossier persistence are degraded.',
+        }
+      : undefined;
+
     // Emit Init Event
     onEvent?.({
       type: 'council_init',
@@ -171,6 +190,7 @@ export class CouncilOrchestrator {
         decisionId,
         decisionTitle: decision.title,
         agents: ['chronos', 'veritas', 'sentron', 'athena'],
+        degradedNotice,
       },
     });
 
@@ -348,6 +368,15 @@ export class CouncilOrchestrator {
       ((tokens.inputTokens * 0.00000015) + (tokens.outputTokens * 0.00000060)).toFixed(6)
     );
 
+    const degradedMode = {
+      isDegraded,
+      evidenceEnriched: isMongoConnected() && mongoDocs.length > 0,
+      dossierPersisted: isMongoConnected(),
+      reason: isDegraded
+        ? 'Operating in degraded mode: MongoDB persistence and full evidence document retrieval are unavailable or deferred.'
+        : undefined,
+    };
+
     const report: CouncilConsolidatedReport = {
       sessionId,
       projectId,
@@ -364,6 +393,7 @@ export class CouncilOrchestrator {
       totalTokensUsed: tokens,
       estimatedCostUsd,
       integrityHash,
+      degradedMode,
     };
 
     onEvent?.({ type: 'synthesis_complete', data: { report } });
@@ -439,22 +469,24 @@ export class CouncilOrchestrator {
       const allSuccess = Object.values(agentStatuses).every((s) => s === 'COMPLETED');
       const allFailed = Object.values(agentStatuses).every((s) => s === 'FAILED');
 
-      await aiAgentRunRepository.create({
-        decision_id: decisionId,
-        project_id: projectId,
-        session_id: sessionId,
-        prompt_input: `Deliberation request for ADR ${decision.code}: ${decision.title}`,
-        deliberation_status: allSuccess ? 'completed' : allFailed ? 'failed' : 'flagged',
-        total_tokens_consumed: tokens.totalTokens,
-        total_execution_ms: totalExecutionMs,
-        agents_participated: activeAgents,
-        findings: findingsList,
-        synthesis_summary: executiveSummary,
-        integrity_hash: integrityHash,
-        raw_report: report,
-        model_name: config.geminiModel || 'gemini-3.1-flash-lite',
-        estimated_cost_usd: estimatedCostUsd,
-      });
+      if (isMongoConnected()) {
+        await aiAgentRunRepository.create({
+          decision_id: decisionId,
+          project_id: projectId,
+          session_id: sessionId,
+          prompt_input: `Deliberation request for ADR ${decision.code}: ${decision.title}`,
+          deliberation_status: allSuccess ? 'completed' : allFailed ? 'failed' : 'flagged',
+          total_tokens_consumed: tokens.totalTokens,
+          total_execution_ms: totalExecutionMs,
+          agents_participated: activeAgents,
+          findings: findingsList,
+          synthesis_summary: executiveSummary,
+          integrity_hash: integrityHash,
+          raw_report: report,
+          model_name: config.geminiModel || 'gemini-3.1-flash-lite',
+          estimated_cost_usd: estimatedCostUsd,
+        });
+      }
     } catch (persistErr) {
       console.error('Failed to persist AI Council run in MongoDB:', persistErr);
     }

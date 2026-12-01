@@ -8,6 +8,9 @@ import relationshipRoutes from './relationship.routes';
 import scenarioRoutes from './scenario.routes';
 import analyticsRoutes from './analytics.routes';
 import aiCouncilRoutes from './aiCouncil.routes';
+import backupRoutes from './backup.routes';
+import billingRoutes from './billing.routes';
+import eventsRoutes from '../realtime/events.routes';
 import authTestRoutes from './authTest.routes';
 import rbacTestRoutes from './rbacTest.routes';
 
@@ -38,6 +41,9 @@ export function createApiRouter(options: ApiRouterOptions = {}): Router {
   router.use('/', relationshipRoutes);
   router.use('/', scenarioRoutes);
   router.use('/', aiCouncilRoutes);
+  router.use('/', backupRoutes);
+  router.use('/billing', billingRoutes);
+  router.use('/', eventsRoutes);
 
   // Non-production test & demonstration routes
   if (!isProduction) {

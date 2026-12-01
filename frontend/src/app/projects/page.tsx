@@ -10,7 +10,7 @@ import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { DEMO_PROJECTS } from '@/data/mockData';
 import { Project } from '@/types';
-import { Search, Plus, FolderGit2, LayoutGrid, List, ArrowRight, ShieldCheck, GitPullRequestDraft, Archive, Loader2 } from 'lucide-react';
+import { Search, Plus, FolderGit2, LayoutGrid, List, ArrowRight, Loader2 } from 'lucide-react';
 import { fetchProjects } from '@/services/api';
 import { useAuth } from '@/lib/auth/authContext';
 
@@ -162,7 +162,7 @@ export default function ProjectsPage() {
 
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
+              onChange={(e) => setSortBy(e.target.value as 'activity' | 'decisions' | 'health')}
               className="px-2 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-slate-200 focus:outline-none focus:border-amber-400 text-xs"
             >
               <option value="activity">Sort by Activity</option>

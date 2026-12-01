@@ -158,3 +158,24 @@ export const aiCouncilRateLimiter = new SlidingWindowRateLimiter({
   maxRequests: 10,
   keyPrefix: 'ai-council',
 });
+
+// 5. OAuth Flows (Initiation & Callback): 30 requests per 15 minutes per IP
+export const oauthRateLimiter = new SlidingWindowRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 30,
+  keyPrefix: 'oauth',
+});
+
+// 6. Billing & Checkout: 20 order creation requests per 15 minutes per IP
+export const billingRateLimiter = new SlidingWindowRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 20,
+  keyPrefix: 'billing',
+});
+
+// 7. Payment Webhook Ingestion: 120 requests per minute per IP
+export const webhookRateLimiter = new SlidingWindowRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 120,
+  keyPrefix: 'webhook',
+});

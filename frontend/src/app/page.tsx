@@ -1,9 +1,20 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import BackendConnectionStatus from '@/components/BackendConnectionStatus';
 import { getDecisionStats, getEvidenceStats, DEMO_PROJECTS } from '@/data/mockData';
+
+export const metadata: Metadata = {
+  title: 'CAUSECHAIN — Forensic Decision Intelligence Workspace',
+  description:
+    'Reconstructing causal lineages, empirical evidence chains, and counterfactual trajectories across high-consequence technical systems.',
+  openGraph: {
+    title: 'CAUSECHAIN — The AI Decision Archaeologist',
+    description:
+      'Reconstructing causal lineages, empirical evidence chains, and counterfactual trajectories across high-consequence technical systems.',
+    type: 'website',
+  },
+};
 import {
   ArrowRight,
   LayoutDashboard,
@@ -301,7 +312,7 @@ export default function Home() {
       <footer className="border-t border-[#262F3E] py-4 px-6 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2 bg-[#131720]">
         <div className="flex items-center gap-2">
           <span className="font-bold text-slate-300">CAUSECHAIN</span>
-          <span>//</span>
+          <span>{'//'}</span>
           <span>THE AI DECISION ARCHAEOLOGIST &copy; 2026</span>
         </div>
         <div className="font-mono text-[10px] text-slate-500">

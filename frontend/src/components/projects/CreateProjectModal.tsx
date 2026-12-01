@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
 import { Project } from '@/types';
-import { FolderGit2, AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 import { createProject } from '@/services/api';
 import { useAuth } from '@/lib/auth/authContext';
 
@@ -73,8 +73,9 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
       onClose();
       setName('');
       setDescription('');
-    } catch (err: any) {
-      setErrorMessage(err?.message || 'Failed to initialize workspace in live database');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to initialize workspace in live database';
+      setErrorMessage(msg);
     } finally {
       setIsSubmitting(false);
     }

@@ -7,6 +7,7 @@ process.env.NODE_ENV = 'test';
 
 import http from 'http';
 import { AddressInfo } from 'net';
+import { connectMongo, disconnectMongo } from '../config/mongo';
 
 /**
  * CAUSECHAIN Phase 3.3.2 / Milestone 5
@@ -52,9 +53,12 @@ export async function runRouteBoundaryVerificationSuite(): Promise<boolean> {
   console.log('   CAUSECHAIN M5: ROUTE ENVIRONMENT BOUNDARY SUITE             ');
   console.log('===============================================================\n');
 
-  // =========================================================================
-  // 1. DEVELOPMENT ENVIRONMENT
-  // =========================================================================
+  await connectMongo();
+
+  try {
+    // =========================================================================
+    // 1. DEVELOPMENT ENVIRONMENT
+    // =========================================================================
   const devInstance = await startEphemeralServer('development');
   try {
     const resDevHealth = await fetch(`${devInstance.baseUrl}/api/health`);
@@ -221,8 +225,11 @@ export async function runRouteBoundaryVerificationSuite(): Promise<boolean> {
       '[Production] Auth Test Router Excluded (404 Not Found)',
       `Status: ${resProdAuthPublic.status}`
     );
+    } finally {
+      await new Promise<void>((resolve) => prodInstance.server.close(() => resolve()));
+    }
   } finally {
-    await new Promise<void>((resolve) => prodInstance.server.close(() => resolve()));
+    await disconnectMongo();
   }
 
   console.log('\n===============================================================');

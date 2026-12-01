@@ -1,4 +1,4 @@
-import { Assumption, AssumptionStatus, Prisma } from '@prisma/client';
+import { Assumption, AssumptionStatus, Prisma } from '../lib/prisma';
 import prisma from '../config/database';
 
 export interface CreateAssumptionData {

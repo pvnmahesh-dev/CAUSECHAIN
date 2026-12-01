@@ -34,6 +34,7 @@ import {
   clearAccessToken,
   hasValidAccessToken,
 } from './tokenManager';
+import { resolveApiUrl } from '../config/apiUrl';
 
 export const REFRESH_COORDINATOR_CONFIG = {
   LOCK_NAME: 'causechain_auth_refresh',
@@ -87,7 +88,7 @@ export class DefaultHttpRefreshTransport implements IRefreshTransport {
   private baseUrl: string;
 
   constructor(baseUrl?: string) {
-    this.baseUrl = baseUrl || (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000');
+    this.baseUrl = baseUrl || resolveApiUrl();
   }
 
   async executeRefresh(): Promise<{ accessToken: string }> {

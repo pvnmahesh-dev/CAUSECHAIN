@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { Readable } from 'stream';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../lib/prisma';
 import {
   EvidenceIngestionService,
   evidenceIngestionService,
@@ -20,9 +20,10 @@ import {
 import {
   IFileStorageService,
 } from '../services/storage/fileStorage.interface';
-import { localFileStorageService } from '../services/storage/localFileStorage.service';
+import { activeStorageService } from '../services/storage/storageFactory';
 import { EvidenceType } from '../models/evidenceDocument.model';
 import prisma from '../config/database';
+import { config, isStagingMongoDeferred } from '../config/env';
 import { AuthenticationRequiredError } from '../errors/auth.errors';
 import { ProjectAccessDeniedError } from '../errors/rbac.errors';
 import {
@@ -33,6 +34,8 @@ import {
   EvidenceNotFoundError,
 } from '../errors/validation.errors';
 import { isValidUuid, isValidObjectId } from '../middleware/validateParams';
+import { realtimeService } from '../realtime/realtime.service';
+import { REALTIME_EVENT_TYPES } from '../realtime/realtime.types';
 import '../types/entities';
 
 export class EvidenceController {
@@ -41,7 +44,7 @@ export class EvidenceController {
     private readonly deletionService: EvidenceDeletionService = evidenceDeletionService,
     private readonly evidenceDocRepo: EvidenceDocumentRepository = evidenceDocumentRepository,
     private readonly decisionRepo: DecisionRepository = decisionRepository,
-    private readonly storageService: IFileStorageService = localFileStorageService,
+    private readonly storageService: IFileStorageService = activeStorageService,
     private readonly db: PrismaClient = prisma
   ) {}
 
@@ -58,6 +61,20 @@ export class EvidenceController {
    */
   async upload(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
+      // 0. Option C Staging Profile Guard: Defense-in-depth against file upload and storage access
+      if (isStagingMongoDeferred(config)) {
+        res.status(503).json({
+          status: 'degraded',
+          statusCode: 503,
+          code: 'FEATURE_DEFERRED_STAGING',
+          message:
+            'Evidence document storage and ingestion require MongoDB, which is deferred in the Option C staging profile.',
+          remediation:
+            'Deploy MongoDB Atlas M0 and configure MONGODB_URI to enable evidence ingestion.',
+        });
+        return;
+      }
+
       // 1. Strict Authentication Enforcement (STEP 2)
       if (!req.user) {
         throw new AuthenticationRequiredError();
@@ -140,6 +157,20 @@ export class EvidenceController {
         referenceType,
         relevanceScore: relevanceScore ? parseInt(relevanceScore, 10) : undefined,
       });
+
+      // Publish real-time EVIDENCE_UPLOADED event
+      try {
+        await realtimeService.recordAndBroadcast(projectId, REALTIME_EVENT_TYPES.EVIDENCE_UPLOADED, {
+          id: (result as any).id || (result as any).evidenceId,
+          fileName: req.file.originalname,
+          mimeType: req.file.mimetype,
+          decisionId: validatedDecisionId,
+          title: title.trim(),
+          uploadedAt: new Date().toISOString(),
+        });
+      } catch (rtErr: any) {
+        // Non-blocking
+      }
 
       res.status(201).json({
         success: true,
@@ -427,6 +458,18 @@ export class EvidenceController {
       // 10. Update MongoDB linked decisions array
       await this.evidenceDocRepo.linkDecision(mongoEvidenceId, decisionId);
 
+      // Publish real-time EVIDENCE_LINKED event
+      try {
+        await realtimeService.recordAndBroadcast(decision.projectId, REALTIME_EVENT_TYPES.EVIDENCE_LINKED, {
+          refId: ref.id,
+          decisionId,
+          mongoEvidenceId,
+          checksumSha256: doc.checksum_sha256,
+        });
+      } catch (rtErr: any) {
+        // Non-blocking
+      }
+
       res.status(201).json({
         success: true,
         data: {
@@ -577,6 +620,17 @@ export class EvidenceController {
 
       if (result.status === 'not_found') {
         throw new EvidenceNotFoundError();
+      }
+
+      // Publish real-time EVIDENCE_STATUS_CHANGED event
+      try {
+        await realtimeService.recordAndBroadcast(decision.projectId, REALTIME_EVENT_TYPES.EVIDENCE_STATUS_CHANGED, {
+          decisionId,
+          mongoEvidenceId,
+          status: result.status,
+        });
+      } catch (rtErr: any) {
+        // Non-blocking
       }
 
       res.status(200).json({

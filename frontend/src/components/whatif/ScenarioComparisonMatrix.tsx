@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { DEMO_SCENARIOS } from '@/data/mockData';
 import { ScenarioAlternative } from '@/types';
-import { GitFork, CheckCircle, XCircle, Plus, Loader2 } from 'lucide-react';
+import { GitFork, CheckCircle, XCircle, Plus } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { Modal } from '@/components/common/Modal';
@@ -83,7 +83,7 @@ export const ScenarioComparisonMatrix: React.FC = () => {
             estimatedCostChange: created.estimatedCostChange,
             pros: created.pros || [],
             cons: created.cons || [],
-            recommendationLevel: (created.recommendationLevel?.toLowerCase() || 'viable') as any,
+            recommendationLevel: (created.recommendationLevel?.toLowerCase() || 'viable') as ScenarioAlternative['recommendationLevel'],
           };
           setScenarios([...scenarios, formatted]);
           setSelectedScenarioId(formatted.id);

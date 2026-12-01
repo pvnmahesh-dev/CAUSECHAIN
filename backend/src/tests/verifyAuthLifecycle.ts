@@ -20,7 +20,7 @@ import { signAccessToken, verifyAccessToken } from '../utils/jwt';
 import { generateRefreshTokenPair } from '../utils/refreshToken.util';
 import { refreshTokenRepository } from '../repositories/refreshToken.repository';
 import { loginRateLimiter } from '../middleware/rateLimiter';
-import { UserRole, ProjectStatus } from '@prisma/client';
+import { UserRole, ProjectStatus } from '../lib/prisma';
 
 /**
  * CAUSECHAIN Phase 3.3.2 / Milestone 6

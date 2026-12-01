@@ -1,4 +1,5 @@
 import prisma from '../../../config/database';
+import { isMongoConnected } from '../../../config/mongo';
 import EvidenceDocumentModel from '../../../models/evidenceDocument.model';
 import vectorEmbeddingRepository from '../../../repositories/vectorEmbedding.repository';
 import { PromptSanitizer } from '../promptSanitizer';
@@ -162,13 +163,15 @@ export class CouncilToolRegistry {
         // Enrich with MongoDB document metadata if available
         const checksums = refs.map((r) => r.checksumSha256);
         let mongoDocs: any[] = [];
-        try {
-          mongoDocs = await EvidenceDocumentModel.find({
-            project_id: ctx.projectId,
-            checksum_sha256: { $in: checksums },
-          }).lean();
-        } catch {
-          // Documents metadata optional
+        if (isMongoConnected()) {
+          try {
+            mongoDocs = await EvidenceDocumentModel.find({
+              project_id: ctx.projectId,
+              checksum_sha256: { $in: checksums },
+            }).lean();
+          } catch {
+            // Documents metadata optional
+          }
         }
 
         const docMap = new Map(mongoDocs.map((d: any) => [d.checksum_sha256, d]));

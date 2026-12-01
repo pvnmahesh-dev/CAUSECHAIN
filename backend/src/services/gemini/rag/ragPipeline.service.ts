@@ -1,4 +1,5 @@
 import prisma from '../../../config/database';
+import { isMongoConnected } from '../../../config/mongo';
 import EvidenceDocumentModel from '../../../models/evidenceDocument.model';
 import vectorEmbeddingRepository from '../../../repositories/vectorEmbedding.repository';
 import { getGeminiProvider } from '../geminiClient.service';
@@ -77,6 +78,7 @@ Expected Outcome: ${PromptSanitizer.sanitizeText(decision.expectedOutcome)}`.tri
    * Indexes or updates an Evidence Document's vector embedding in pgvector.
    */
   async indexEvidence(projectId: string, checksumSha256: string): Promise<void> {
+    if (!isMongoConnected()) return;
     const doc = await EvidenceDocumentModel.findOne({
       project_id: projectId,
       checksum_sha256: checksumSha256,
@@ -120,10 +122,11 @@ Summary: ${PromptSanitizer.sanitizeText(doc.summary || '')}`.trim();
    * Syncs embeddings for all decisions and evidence within a project.
    */
   async syncProjectEmbeddings(projectId: string): Promise<{ decisions: number; evidence: number }> {
-    const [decisions, evidenceDocs] = await Promise.all([
-      prisma.decision.findMany({ where: { projectId }, select: { id: true } }),
-      EvidenceDocumentModel.find({ project_id: projectId }, { checksum_sha256: 1 }).lean(),
-    ]);
+    const decisions = await prisma.decision.findMany({ where: { projectId }, select: { id: true } });
+    let evidenceDocs: Array<{ checksum_sha256: string }> = [];
+    if (isMongoConnected()) {
+      evidenceDocs = await EvidenceDocumentModel.find({ project_id: projectId }, { checksum_sha256: 1 }).lean();
+    }
 
     for (const d of decisions) {
       await this.indexDecision(projectId, d.id);

@@ -18,7 +18,7 @@ import prisma from '../config/database';
 import { connectMongo, disconnectMongo } from '../config/mongo';
 import { signAccessToken } from '../utils/jwt';
 import { hashPassword } from '../utils/password';
-import { UserRole, DecisionStatus, DecisionCategory, DecisionPriority } from '@prisma/client';
+import { UserRole, DecisionStatus, DecisionCategory, DecisionPriority } from '../lib/prisma';
 import { EvidenceDocumentModel } from '../models/evidenceDocument.model';
 import { createApp } from '../server';
 

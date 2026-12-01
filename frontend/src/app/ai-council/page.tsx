@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { AgentCard } from '@/components/ai/AgentCard';
 import { CouncilExecutionTimeline } from '@/components/ai/CouncilExecutionTimeline';
-import { ConsolidatedReport } from '@/components/ai/ConsolidatedReport';
-import { DemoDataBanner } from '@/components/common/DemoDataBanner';
+import { ConsolidatedReport, ConsolidatedReportProps } from '@/components/ai/ConsolidatedReport';
 import { Button } from '@/components/common/Button';
 import { DEMO_AGENTS, DEMO_DECISIONS, DEMO_COUNCIL_FINDINGS } from '@/data/mockData';
 import { AIAgent, Project, Decision } from '@/types';
@@ -13,11 +12,25 @@ import {
   fetchProjects,
   fetchDecisionsByProject,
   deliberateAICouncilStream,
+  CouncilSseStreamEvent,
 } from '@/services/api';
-import { Bot, Play, Sparkles, RefreshCw } from 'lucide-react';
+import { Bot, Play } from 'lucide-react';
+
+interface LiveCouncilFinding {
+  agentRole?: string;
+  agentName?: string;
+  headline?: string;
+  keyInsight?: string;
+  summary?: string;
+  type?: string;
+  content?: string;
+  evolutionAnalysis?: string;
+  executiveRecommendation?: string;
+  citations?: string[];
+}
 
 export default function AICouncilPage() {
-  const [agents, setAgents] = useState<AIAgent[]>(DEMO_AGENTS);
+  const [agents] = useState<AIAgent[]>(DEMO_AGENTS);
   const [selectedAgent, setSelectedAgent] = useState<AIAgent>(DEMO_AGENTS[0]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
@@ -30,9 +43,9 @@ export default function AICouncilPage() {
   const [currentStep, setCurrentStep] = useState(4); // Default to completed demonstration state
   const [isLiveMode, setIsLiveMode] = useState(false);
   const [useLiveGemini, setUseLiveGemini] = useState(true);
-  const [liveReport, setLiveReport] = useState<any | null>(null);
-  const [liveFindings, setLiveFindings] = useState<any[]>([]);
-  const [abortStream, setAbortStream] = useState<(() => void) | null>(null);
+  const [liveReport, setLiveReport] = useState<ConsolidatedReportProps['report']>(null);
+  const [liveFindings, setLiveFindings] = useState<LiveCouncilFinding[]>([]);
+  const abortStreamRef = useRef<(() => void) | null>(null);
 
   // Load projects on mount
   useEffect(() => {
@@ -77,26 +90,36 @@ export default function AICouncilPage() {
 
     if (isLiveMode && selectedProjectId && selectedDecisionId && !selectedDecisionId.startsWith('dec-')) {
       // Real SSE Stream
+      abortStreamRef.current?.();
       try {
         const cleanup = await deliberateAICouncilStream(
           selectedProjectId,
           selectedDecisionId,
-          (event: any) => {
+          (event: CouncilSseStreamEvent) => {
+            const eventData =
+              typeof event.data === 'object' && event.data !== null
+                ? (event.data as {
+                    agent?: string;
+                    findings?: LiveCouncilFinding;
+                    report?: ConsolidatedReportProps['report'];
+                  })
+                : undefined;
+
             if (event.type === 'agent_start') {
-              const agentName = event.data?.agent;
+              const agentName = eventData?.agent;
               if (agentName === 'chronos') setCurrentStep(0);
               else if (agentName === 'veritas') setCurrentStep(1);
               else if (agentName === 'sentron') setCurrentStep(2);
               else if (agentName === 'athena') setCurrentStep(3);
             } else if (event.type === 'agent_complete') {
-              const findings = event.data?.findings;
+              const findings = eventData?.findings;
               if (findings) {
                 setLiveFindings((prev) => [...prev, findings]);
               }
             } else if (event.type === 'synthesis_complete') {
               setCurrentStep(4);
-              if (event.data?.report) {
-                setLiveReport(event.data.report);
+              if (eventData?.report) {
+                setLiveReport(eventData.report);
               }
               setIsAnalyzing(false);
             } else if (event.type === 'council_complete') {
@@ -107,7 +130,7 @@ export default function AICouncilPage() {
           },
           { mock: !useLiveGemini }
         );
-        setAbortStream(() => cleanup);
+        abortStreamRef.current = cleanup;
       } catch {
         runSimulatedDeliberation();
       }
@@ -129,7 +152,7 @@ export default function AICouncilPage() {
     }, 700);
   };
 
-  const selectedAgentFindings = liveFindings.length > 0
+  const selectedAgentFindings: LiveCouncilFinding[] = liveFindings.length > 0
     ? liveFindings.filter((f) => f.agentName === selectedAgent.id)
     : DEMO_COUNCIL_FINDINGS.filter((f) => f.agentRole === selectedAgent.id);
 
@@ -307,7 +330,7 @@ export default function AICouncilPage() {
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-amber-400" />
               <h3 className="text-xs font-bold text-white uppercase tracking-wider">
-                [ INQUEST DOSSIER: {selectedAgent.name.toUpperCase()} // {selectedAgent.title.toUpperCase()} ]
+                [ INQUEST DOSSIER: {selectedAgent.name.toUpperCase()} {'//'} {selectedAgent.title.toUpperCase()} ]
               </h3>
             </div>
             <span className="font-mono text-[11px] text-amber-400 font-bold">

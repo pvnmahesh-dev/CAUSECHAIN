@@ -10,12 +10,38 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect') || '/dashboard';
-  const { login, error: authError, clearError } = useAuth();
+  const queryError = searchParams.get('error');
+  const { login, initiateGoogleLogin, error: authError, clearError } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+
+  // Map known OAuth query errors to clear user guidance
+  const oAuthErrorNotice = React.useMemo(() => {
+    if (!queryError) return null;
+    if (queryError === 'OAUTH_ACCOUNT_LINK_REQUIRED') {
+      return 'An existing password account is registered with your Google email. Please log in with your credentials below, then link your Google account in Settings.';
+    }
+    if (queryError === 'OAUTH_IDENTITY_CONFLICT') {
+      return 'This Google identity is already linked to another CAUSECHAIN user.';
+    }
+    if (queryError === 'OAUTH_UNVERIFIED_EMAIL') {
+      return 'Your Google email address is unverified. Please verify your email with Google first.';
+    }
+    if (queryError === 'OAUTH_TRANSACTION_EXPIRED') {
+      return 'The Google authentication session timed out. Please try again.';
+    }
+    if (queryError === 'OAUTH_STATE_MISMATCH' || queryError === 'OAUTH_TRANSACTION_REPLAYED') {
+      return 'OAuth state validation failed or the transaction was already used. Please initiate again.';
+    }
+    if (queryError === 'REAUTHENTICATION_REQUIRED' || queryError === 'AUTHENTICATION_REQUIRED') {
+      return 'Please sign in again to complete Google account linking (5-minute freshness window enforced).';
+    }
+    return `Authentication failed: ${queryError}`;
+  }, [queryError]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +69,19 @@ function LoginForm() {
     }
   };
 
-  const activeError = localError || authError;
+  const handleGoogleLogin = async () => {
+    setLocalError(null);
+    clearError();
+    setIsGoogleLoading(true);
+    try {
+      await initiateGoogleLogin(redirectUrl);
+    } catch {
+      setLocalError('Failed to initiate Google authentication.');
+      setIsGoogleLoading(false);
+    }
+  };
+
+  const activeError = localError || authError || oAuthErrorNotice;
 
   return (
     <div className="w-full max-w-md mx-auto p-4 font-mono">
@@ -145,6 +183,55 @@ function LoginForm() {
             )}
           </button>
         </form>
+
+        {/* Federated OIDC Divider */}
+        <div className="relative my-4">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-[#262F3E]" />
+          </div>
+          <div className="relative flex justify-center text-[10px] uppercase">
+            <span className="bg-[#131720] px-2 text-slate-500 font-mono">
+              [ OR FEDERATED IDENTITY ]
+            </span>
+          </div>
+        </div>
+
+        {/* Google OAuth Button */}
+        <button
+          type="button"
+          onClick={handleGoogleLogin}
+          disabled={isGoogleLoading || isSubmitting}
+          className="w-full py-2 px-4 bg-[#161B26] hover:bg-[#1E2535] border border-[#262F3E] hover:border-amber-500/40 text-slate-200 font-bold rounded-[2px] text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed uppercase font-mono"
+        >
+          {isGoogleLoading ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+              <span>CONNECTING TO GOOGLE OIDC...</span>
+            </>
+          ) : (
+            <>
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
+                <path
+                  fill="#EA4335"
+                  d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"
+                />
+                <path
+                  fill="#4285F4"
+                  d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.8 0 12s.7 3.3 1.9 5.7l3.7-2.9z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2.4-6.4-5.2L1.9 16c1.8 3.7 5.6 7 10.1 7z"
+                />
+              </svg>
+              <span>[ SIGN IN WITH GOOGLE ]</span>
+            </>
+          )}
+        </button>
 
         <div className="mt-4 pt-4 border-t border-[#262F3E] text-center">
           <p className="text-[11px] text-slate-400">

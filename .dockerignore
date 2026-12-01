@@ -1,0 +1,16 @@
+.git
+.agents
+.github
+node_modules
+backend/node_modules
+frontend/node_modules
+backend/dist
+frontend/.next
+frontend/out
+*.log
+.env
+.env.*
+!.env.example
+backups
+storage/evidence/*
+!storage/evidence/.gitkeep

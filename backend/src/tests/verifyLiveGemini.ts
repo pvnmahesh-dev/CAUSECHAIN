@@ -107,7 +107,7 @@ export async function runLiveGeminiVerificationSuite(): Promise<boolean> {
 
     const liveStart = Date.now();
     const minimalPrompt = 'Analyze the architectural feasibility of using PostgreSQL for ACID ledger records. Respond in JSON with keys: feasible (boolean), confidenceScore (number 0-100), rationale (string).';
-    
+
     const minimalResponse = await liveProvider.generateContent({
       contents: minimalPrompt,
       systemInstruction: 'You are an expert distributed systems architect. You strictly respond in JSON conforming to the requested schema.',
@@ -128,8 +128,8 @@ export async function runLiveGeminiVerificationSuite(): Promise<boolean> {
     recordTest(
       'Live Gemini API returns provider-reported token metadata',
       minimalResponse.tokensUsed.inputTokens > 0 &&
-        minimalResponse.tokensUsed.outputTokens > 0 &&
-        minimalResponse.tokensUsed.totalTokens > 0,
+      minimalResponse.tokensUsed.outputTokens > 0 &&
+      minimalResponse.tokensUsed.totalTokens > 0,
       `Input: ${minimalResponse.tokensUsed.inputTokens}, Output: ${minimalResponse.tokensUsed.outputTokens}, Total: ${minimalResponse.tokensUsed.totalTokens}`
     );
 
@@ -292,9 +292,9 @@ export async function runLiveGeminiVerificationSuite(): Promise<boolean> {
     recordTest(
       'Chronos Agent executes with live Gemini and returns valid ChronosFindings schema',
       chronosResult.findings.agentName === 'chronos' &&
-        typeof chronosResult.findings.confidenceRating === 'number' &&
-        typeof chronosResult.findings.keyInsight === 'string' &&
-        chronosResult.findings.keyInsight.length > 0,
+      typeof chronosResult.findings.confidenceRating === 'number' &&
+      typeof chronosResult.findings.keyInsight === 'string' &&
+      chronosResult.findings.keyInsight.length > 0,
       `Duration: ${chronosDuration}ms, Confidence: ${chronosResult.findings.confidenceRating}%, Insight: "${chronosResult.findings.keyInsight.slice(0, 50)}..."`
     );
 
@@ -307,8 +307,8 @@ export async function runLiveGeminiVerificationSuite(): Promise<boolean> {
     recordTest(
       'Veritas Agent executes with live Gemini and returns valid VeritasFindings schema',
       veritasResult.findings.agentName === 'veritas' &&
-        typeof veritasResult.findings.evidenceQualityScore === 'number' &&
-        ['VERIFIED', 'PARTIALLY_VERIFIED', 'UNSUBSTANTIATED', 'CONTESTED'].includes(veritasResult.findings.factualConsistencyVerdict),
+      typeof veritasResult.findings.evidenceQualityScore === 'number' &&
+      ['VERIFIED', 'PARTIALLY_VERIFIED', 'UNSUBSTANTIATED', 'CONTESTED'].includes(veritasResult.findings.factualConsistencyVerdict),
       `Duration: ${veritasDuration}ms, Verdict: ${veritasResult.findings.factualConsistencyVerdict}, Quality: ${veritasResult.findings.evidenceQualityScore}/100`
     );
 
@@ -328,8 +328,8 @@ export async function runLiveGeminiVerificationSuite(): Promise<boolean> {
     recordTest(
       'Sentron Agent executes with live Gemini and returns valid SentronFindings schema',
       sentronResult.findings.agentName === 'sentron' &&
-        typeof sentronResult.findings.overallRiskScore === 'number' &&
-        Array.isArray(sentronResult.findings.failureModes),
+      typeof sentronResult.findings.overallRiskScore === 'number' &&
+      Array.isArray(sentronResult.findings.failureModes),
       `Duration: ${sentronDuration}ms, Risk Score: ${sentronResult.findings.overallRiskScore}/100, Failure Modes: ${sentronResult.findings.failureModes.length}`
     );
 
@@ -350,9 +350,9 @@ export async function runLiveGeminiVerificationSuite(): Promise<boolean> {
     recordTest(
       'Athena Agent executes with live Gemini and returns valid AthenaFindings schema',
       athenaResult.findings.agentName === 'athena' &&
-        typeof athenaResult.findings.strategicAlignmentScore === 'number' &&
-        Array.isArray(athenaResult.findings.alternativeDecisions) &&
-        typeof athenaResult.findings.executiveRecommendation === 'string',
+      typeof athenaResult.findings.strategicAlignmentScore === 'number' &&
+      Array.isArray(athenaResult.findings.alternativeDecisions) &&
+      typeof athenaResult.findings.executiveRecommendation === 'string',
       `Duration: ${athenaDuration}ms, Alignment: ${athenaResult.findings.strategicAlignmentScore}%, Recommendation: "${athenaResult.findings.executiveRecommendation.slice(0, 50)}..."`
     );
 
@@ -377,11 +377,11 @@ export async function runLiveGeminiVerificationSuite(): Promise<boolean> {
     recordTest(
       'Orchestrator completes end-to-end multi-agent deliberation with live Gemini',
       fullReport.consensusScore >= 0 &&
-        fullReport.consensusScore <= 100 &&
-        fullReport.agentStatuses.chronos === 'COMPLETED' &&
-        fullReport.agentStatuses.veritas === 'COMPLETED' &&
-        fullReport.agentStatuses.sentron === 'COMPLETED' &&
-        fullReport.agentStatuses.athena === 'COMPLETED',
+      fullReport.consensusScore <= 100 &&
+      fullReport.agentStatuses.chronos === 'COMPLETED' &&
+      fullReport.agentStatuses.veritas === 'COMPLETED' &&
+      fullReport.agentStatuses.sentron === 'COMPLETED' &&
+      fullReport.agentStatuses.athena === 'COMPLETED',
       `Consensus: ${fullReport.consensusScore}/100, SessionId: ${fullReport.sessionId}`
     );
 
@@ -394,12 +394,12 @@ export async function runLiveGeminiVerificationSuite(): Promise<boolean> {
     recordTest(
       'Live SSE streaming events emitted across complete lifecycle',
       sseEventsEmitted.includes('council_init') &&
-        sseEventsEmitted.includes('agent_start') &&
-        sseEventsEmitted.includes('agent_chunk') &&
-        sseEventsEmitted.includes('agent_complete') &&
-        sseEventsEmitted.includes('synthesis_start') &&
-        sseEventsEmitted.includes('synthesis_complete') &&
-        sseEventsEmitted.includes('council_complete'),
+      sseEventsEmitted.includes('agent_start') &&
+      sseEventsEmitted.includes('agent_chunk') &&
+      sseEventsEmitted.includes('agent_complete') &&
+      sseEventsEmitted.includes('synthesis_start') &&
+      sseEventsEmitted.includes('synthesis_complete') &&
+      sseEventsEmitted.includes('council_complete'),
       `Total SSE events: ${sseEventsEmitted.length}, Event types: ${[...new Set(sseEventsEmitted)].join(', ')}`
     );
 
@@ -408,9 +408,9 @@ export async function runLiveGeminiVerificationSuite(): Promise<boolean> {
     recordTest(
       'Live deliberation dossier persisted in MongoDB with model telemetry',
       persistedRun !== null &&
-        persistedRun.session_id === fullReport.sessionId &&
-        persistedRun.deliberation_status === 'completed' &&
-        persistedRun.total_tokens_consumed > 0,
+      persistedRun.session_id === fullReport.sessionId &&
+      persistedRun.deliberation_status === 'completed' &&
+      persistedRun.total_tokens_consumed > 0,
       `MongoDB Record ID: ${persistedRun?._id}, Total Tokens: ${persistedRun?.total_tokens_consumed}, Cost: $${persistedRun?.estimated_cost_usd}`
     );
 
@@ -466,7 +466,7 @@ export async function runLiveGeminiVerificationSuite(): Promise<boolean> {
     let remoteAuthFailed = false;
     let remoteStatusCode: number | undefined;
     try {
-      const badProvider = new LiveGeminiProvider('AIzaSyFakeKeyForAuthenticationTesting00000');
+      const badProvider = new LiveGeminiProvider('FAKE_GEMINI_KEY_FOR_AUTH_TESTING');
       await badProvider.generateContent({ contents: 'test' });
     } catch (e: any) {
       remoteAuthFailed = e instanceof GeminiApiError || e instanceof GeminiAuthenticationError;

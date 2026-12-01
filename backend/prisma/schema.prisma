@@ -1,10 +1,11 @@
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 generator client {
-  provider = "prisma-client-js"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
 }
 
 // =========================================================================
@@ -68,10 +69,46 @@ enum RelationshipType {
   ALTERNATIVE_TO
 }
 
+enum SubscriptionPlan {
+  FREE
+  PRO
+  TEAM
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+enum PaymentOrderStatus {
+  CREATED
+  PAID
+  FAILED
+  EXPIRED
+}
+
+enum PaymentTransactionStatus {
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
 enum RecommendationLevel {
   RECOMMENDED
   VIABLE
   DISCOURAGED
+}
+
+enum OrphanObjectStatus {
+  DETECTED
+  CLAIMED
+  RECONCILING
+  RESOLVED
+  RETRY_PENDING
+  QUARANTINED
 }
 
 // =========================================================================
@@ -81,7 +118,7 @@ enum RecommendationLevel {
 model User {
   id           String        @id @default(uuid()) @db.Uuid
   email        String        @unique @db.VarChar(255)
-  passwordHash String        @map("password_hash") @db.VarChar(255)
+  passwordHash String?       @map("password_hash") @db.VarChar(255)
   name         String        @db.VarChar(100)
   avatarUrl    String?       @map("avatar_url") @db.VarChar(512)
   role         UserRole      @default(ARCHITECT)
@@ -90,17 +127,59 @@ model User {
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
   // Relationships
-  refreshTokens      RefreshToken[]
-  ownedProjects      Project[]          @relation("ProjectOwner")
-  projectMemberships ProjectMember[]
-  authoredDecisions  Decision[]         @relation("DecisionAuthor")
-  assignedReviews    DecisionReviewer[]
-  authoredRevisions  DecisionRevision[] @relation("RevisionAuthor")
-  createdScenarios   Scenario[]         @relation("ScenarioAuthor")
+  refreshTokens       RefreshToken[]
+  federatedIdentities FederatedIdentity[]
+  subscription        Subscription?
+  paymentOrders       PaymentOrder[]
+  billingAuditLogs    BillingAuditLog[]
+  ownedProjects       Project[]          @relation("ProjectOwner")
+  projectMemberships  ProjectMember[]
+  authoredDecisions   Decision[]         @relation("DecisionAuthor")
+  assignedReviews     DecisionReviewer[]
+  authoredRevisions   DecisionRevision[] @relation("RevisionAuthor")
+  createdScenarios    Scenario[]         @relation("ScenarioAuthor")
 
   @@index([email])
   @@index([role])
   @@map("users")
+}
+
+model FederatedIdentity {
+  id                  String   @id @default(uuid()) @db.Uuid
+  userId              String   @map("user_id") @db.Uuid
+  provider            String   @db.VarChar(50) // 'GOOGLE'
+  providerSubject     String   @map("provider_subject") @db.VarChar(255) // Stable external identity subject ('sub')
+  providerEmail       String   @map("provider_email") @db.VarChar(255)
+  emailVerified       Boolean  @default(false) @map("email_verified")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  lastAuthenticatedAt DateTime @default(now()) @map("last_authenticated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerSubject])
+  @@index([userId])
+  @@index([provider, providerEmail])
+  @@map("federated_identities")
+}
+
+model OAuthTransaction {
+  id                    String    @id @default(uuid()) @db.Uuid
+  stateHash             String    @unique @map("state_hash") @db.VarChar(64) // SHA-256 hash of random state
+  nonce                 String    @db.VarChar(128)
+  codeVerifierEncrypted String    @map("code_verifier_encrypted") @db.Text // Encrypted/protected PKCE verifier at rest
+  provider              String    @db.VarChar(50) // 'GOOGLE'
+  targetUserId          String?   @map("target_user_id") @db.Uuid // Bound user ID for account-linking flows
+  redirectUri           String    @map("redirect_uri") @db.VarChar(512) // Exact callback URI registered with Google
+  appRedirectUrl        String?   @map("app_redirect_url") @db.VarChar(512) // Safe allowlisted frontend destination
+  consumed              Boolean   @default(false)
+  expiresAt             DateTime  @map("expires_at") @db.Timestamptz
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([stateHash])
+  @@index([expiresAt])
+  @@map("oauth_transactions")
 }
 
 model RefreshToken {
@@ -134,10 +213,11 @@ model Project {
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
   // Relationships
-  owner     User            @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  members   ProjectMember[]
-  decisions Decision[]
+  owner            User              @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members          ProjectMember[]
+  decisions        Decision[]
   vectorEmbeddings VectorEmbedding[]
+  realtimeEvents   RealtimeEvent[]
 
   @@index([ownerId])
   @@index([status])
@@ -394,4 +474,151 @@ model VectorEmbedding {
   @@map("vector_embeddings")
 }
 
+// =========================================================================
+// BILLING, SUBSCRIPTIONS & PAYMENT GATEWAY (PHASE 5.3.7)
+// =========================================================================
 
+model Subscription {
+  id                     String             @id @default(uuid()) @db.Uuid
+  userId                 String             @unique @map("user_id") @db.Uuid
+  plan                   SubscriptionPlan   @default(FREE)
+  status                 SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart     DateTime           @default(now()) @map("current_period_start") @db.Timestamptz
+  currentPeriodEnd       DateTime           @map("current_period_end") @db.Timestamptz
+  cancelAtPeriodEnd      Boolean            @default(false) @map("cancel_at_period_end")
+  provider               String             @default("RAZORPAY") @db.VarChar(50)
+  providerCustomerId     String?            @map("provider_customer_id") @db.VarChar(128)
+  providerSubscriptionId String?            @map("provider_subscription_id") @db.VarChar(128)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  user                   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("subscriptions")
+}
+
+model PaymentOrder {
+  id           String             @id @default(uuid()) @db.Uuid
+  userId       String             @map("user_id") @db.Uuid
+  orderId      String             @unique @map("order_id") @db.VarChar(128)
+  plan         SubscriptionPlan
+  amount       Int                // Smallest currency unit (paise/cents)
+  currency     String             @default("INR") @db.VarChar(10)
+  status       PaymentOrderStatus @default(CREATED)
+  receipt      String             @unique @db.VarChar(128)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions PaymentTransaction[]
+
+  @@index([userId])
+  @@index([status])
+  @@map("payment_orders")
+}
+
+model PaymentTransaction {
+  id         String                   @id @default(uuid()) @db.Uuid
+  orderId    String                   @map("order_id") @db.VarChar(128)
+  paymentId  String                   @unique @map("payment_id") @db.VarChar(128)
+  amount     Int
+  currency   String                   @default("INR") @db.VarChar(10)
+  status     PaymentTransactionStatus @default(CAPTURED)
+  method     String?                  @db.VarChar(50)
+  signature  String?                  @db.Text
+  verified   Boolean                  @default(false)
+  createdAt  DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
+
+  order      PaymentOrder             @relation(fields: [orderId], references: [orderId], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("payment_transactions")
+}
+
+model WebhookEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  eventId     String   @unique @map("event_id") @db.VarChar(128)
+  eventType   String   @map("event_type") @db.VarChar(100)
+  provider    String   @default("RAZORPAY") @db.VarChar(50)
+  payloadHash String   @map("payload_hash") @db.VarChar(64)
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz
+  status      String   @default("PROCESSED") @db.VarChar(50)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([eventId])
+  @@map("webhook_events")
+}
+
+model BillingAuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  action    String   @db.VarChar(100)
+  details   Json     @default("{}") @db.JsonB
+  ipAddress String?  @map("ip_address") @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("billing_audit_logs")
+}
+
+// =========================================================================
+// REAL-TIME COLLABORATION & TRANSACTIONAL OUTBOX (PHASE 6)
+// =========================================================================
+
+model RealtimeEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  eventId     String    @unique @map("event_id") @db.VarChar(128)
+  projectId   String    @map("project_id") @db.Uuid
+  seq         Int
+  eventType   String    @map("event_type") @db.VarChar(100)
+  payload     Json      @db.JsonB
+  status      String    @default("PENDING") @db.VarChar(50) // PENDING, PUBLISHED
+  publishedAt DateTime? @map("published_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, seq])
+  @@index([projectId, status])
+  @@index([projectId, createdAt])
+  @@map("realtime_events")
+}
+
+// =========================================================================
+// DURABLE STORAGE ORPHAN RECONCILIATION (PHASE 8A)
+// =========================================================================
+
+model OrphanStorageObject {
+  id               String             @id @default(uuid()) @db.Uuid
+  provider         String             @default("r2") @db.VarChar(50)
+  bucket           String             @db.VarChar(100)
+  objectKey        String             @map("object_key") @db.VarChar(500)
+  projectId        String?            @map("project_id") @db.Uuid
+  evidenceId       String?            @map("evidence_id") @db.Uuid
+  expectedSha256   String             @map("expected_sha256") @db.VarChar(64)
+  actualSha256     String?            @map("actual_sha256") @db.VarChar(64)
+  objectSizeBytes  BigInt             @default(0) @map("object_size_bytes")
+  status           OrphanObjectStatus @default(DETECTED)
+  detectedAt       DateTime           @default(now()) @map("detected_at") @db.Timestamptz
+  lastAttemptAt    DateTime?          @map("last_attempt_at") @db.Timestamptz
+  nextAttemptAt    DateTime?          @map("next_attempt_at") @db.Timestamptz
+  attemptCount     Int                @default(0) @map("attempt_count")
+  leaseOwner       String?            @map("lease_owner") @db.VarChar(100)
+  leaseExpiresAt   DateTime?          @map("lease_expires_at") @db.Timestamptz
+  fencingToken     Int                @default(1) @map("fencing_token")
+  lastErrorCode    String?            @map("last_error_code") @db.VarChar(100)
+  lastErrorMessage String?            @map("last_error_message") @db.Text
+  resolvedAt       DateTime?          @map("resolved_at") @db.Timestamptz
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([provider, bucket, objectKey], map: "idx_orphan_storage_provider_bucket_key")
+  @@index([status, nextAttemptAt], map: "idx_orphan_storage_status_next_attempt")
+  @@index([status, detectedAt], map: "idx_orphan_storage_status_detected")
+  @@index([leaseOwner, leaseExpiresAt], map: "idx_orphan_storage_lease_recovery")
+  @@map("orphan_storage_objects")
+}

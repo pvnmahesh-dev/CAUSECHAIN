@@ -3,9 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { DEMO_REVISIONS } from '@/data/mockData';
 import { DecisionRevision } from '@/types';
-import { History, GitCommit, User, Calendar, FileDiff, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { History } from 'lucide-react';
 import { fetchProjects, fetchDecisionsByProject, fetchDecisionRevisions } from '@/services/api';
-import { Badge } from '@/components/common/Badge';
 
 export const RevisionComparisonView: React.FC = () => {
   const [revisions, setRevisions] = useState<DecisionRevision[]>(DEMO_REVISIONS);

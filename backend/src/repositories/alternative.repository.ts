@@ -1,4 +1,4 @@
-import { Alternative, Prisma } from '@prisma/client';
+import { Alternative, Prisma } from '../lib/prisma';
 import prisma from '../config/database';
 
 export interface CreateAlternativeData {

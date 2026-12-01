@@ -17,7 +17,6 @@ import {
   TokenRefreshCoordinator,
   validateBroadcastMessage,
   REFRESH_COORDINATOR_CONFIG,
-  AuthBroadcastMessage,
   IRefreshTransport,
 } from '../lib/auth/tokenRefreshCoordinator';
 
@@ -79,8 +78,12 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
     key: () => null,
   });
 
-  const originalWindow = (globalThis as any).window;
-  (globalThis as any).window = {
+  const globalEnv = globalThis as unknown as {
+    window?: unknown;
+    fetch?: typeof fetch;
+  };
+  const originalWindow = globalEnv.window;
+  globalEnv.window = {
     localStorage: mockStorage(() => localStorageSetItemCalls++),
     sessionStorage: mockStorage(() => sessionStorageSetItemCalls++),
   };
@@ -273,7 +276,7 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
     // Mock navigator.locks using Object.defineProperty to support Node 22 navigator getter
     Object.defineProperty(navigator, 'locks', {
       value: {
-        request: async (name: string, callback: () => Promise<any>) => {
+        request: async (name: string, callback: () => Promise<unknown>) => {
           webLockState.acquired = true;
           requestedLockName = name;
           return callback();
@@ -304,7 +307,7 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
     webLockCoordinator.destroy();
 
     // Remove navigator.locks for subsequent tests
-    delete (navigator as any).locks;
+    delete (navigator as unknown as { locks?: unknown }).locks;
 
     // -------------------------------------------------------------------------
     // TEST 6: WEB LOCKS UNAVAILABLE FALLBACK ACTIVATION
@@ -401,7 +404,7 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
     clearAccessToken();
 
     // Start leader refresh in background so it becomes leader and is executing
-    const leaderPromise = slowTransportCoordinator.getValidAccessToken().catch(() => {});
+    void slowTransportCoordinator.getValidAccessToken().catch(() => {});
 
     // Wait for leader to complete election and enter execution
     await new Promise((resolve) => setTimeout(resolve, 60));
@@ -409,8 +412,8 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
     let leaderCrashedThrown = false;
     try {
       await waiterCoordinator.getValidAccessToken();
-    } catch (e: any) {
-      if (e.message && e.message.includes('COORDINATION_TIMEOUT')) {
+    } catch (e: unknown) {
+      if (e instanceof Error && e.message.includes('COORDINATION_TIMEOUT')) {
         leaderCrashedThrown = true;
       }
     }
@@ -447,7 +450,7 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
     // TEST 10: NO REFRESH TOKEN BROADCAST
     // -------------------------------------------------------------------------
     const auditChannel = new BroadcastChannel('causechain_audit_broadcast');
-    const interceptedMessages: any[] = [];
+    const interceptedMessages: unknown[] = [];
     auditChannel.onmessage = (event) => {
       interceptedMessages.push(event.data);
     };
@@ -551,15 +554,13 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
       });
     };
 
-    (globalThis as any).fetch = mockFetch;
+    globalEnv.fetch = mockFetch as typeof fetch;
 
     // Set initial token in memory
     setAccessToken(validJwt);
 
-    let clientRefreshCalls = 0;
     const clientCoordinator = new TokenRefreshCoordinator({
       async executeRefresh() {
-        clientRefreshCalls++;
         return { accessToken: rotatedJwt };
       },
     }, null);
@@ -594,7 +595,7 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
     );
 
     // Test infinite retry prevention (simulating persistent 401)
-    (globalThis as any).fetch = async () => {
+    globalEnv.fetch = async () => {
       return new Response(JSON.stringify({ error: 'Invalid token' }), {
         status: 401,
         statusText: 'Unauthorized',
@@ -618,7 +619,7 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
     );
 
     // Test non-idempotent mutation safeguard (POST without allowMutationRetry)
-    (globalThis as any).fetch = async () => {
+    globalEnv.fetch = async () => {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), {
         status: 401,
         statusText: 'Unauthorized',
@@ -629,7 +630,7 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
     let mutationRetrySuppressed = false;
     try {
       await client.post('/api/decisions', { title: 'New ADR' });
-    } catch (e: any) {
+    } catch (e: unknown) {
       if (e instanceof AuthenticationError && e.message.includes('MUTATION_RETRY_SUPPRESSED')) {
         mutationRetrySuppressed = true;
       }
@@ -649,7 +650,7 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
         { title: 'New ADR with Key' },
         { headers: { 'Idempotency-Key': 'client-generated-key-12345' } }
       );
-    } catch (e: any) {
+    } catch (e: unknown) {
       if (e instanceof AuthenticationError && e.message.includes('MUTATION_RETRY_SUPPRESSED')) {
         postWithIdempotencyHeaderSuppressed = true;
       }
@@ -662,17 +663,15 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
     );
 
     // Test: Mutation retry permitted ONLY when allowMutationRetry: true is explicitly provided
-    let allowMutationRefreshCalls = 0;
     const retryCoordinator = new TokenRefreshCoordinator({
       async executeRefresh() {
-        allowMutationRefreshCalls++;
         return { accessToken: createDummyJwt(900, 'mutation-retry-user') };
       },
     }, null);
 
     const retryClient = new ApiClient('http://localhost:5000', retryCoordinator);
     let retryPostCalls = 0;
-    (globalThis as any).fetch = async () => {
+    globalEnv.fetch = async () => {
       retryPostCalls++;
       if (retryPostCalls === 1) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), {
@@ -750,10 +749,10 @@ export async function runFrontendAuthSuite(): Promise<boolean> {
 
   } finally {
     // Restore window
-    (globalThis as any).window = originalWindow;
-    delete (globalThis as any).fetch;
+    globalEnv.window = originalWindow;
+    delete globalEnv.fetch;
     try {
-      delete (navigator as any).locks;
+      delete (navigator as unknown as { locks?: unknown }).locks;
     } catch {}
   }
 

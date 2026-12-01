@@ -1,4 +1,4 @@
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../lib/prisma';
 import { ProjectContext } from './rbac';
 
 /**
@@ -16,6 +16,7 @@ export interface AuthenticatedUser {
   email: string;
   name: string;
   globalRole: UserRole;
+  authTime?: number;
 }
 
 declare global {
@@ -23,6 +24,7 @@ declare global {
     interface Request {
       user?: AuthenticatedUser;
       project?: ProjectContext;
+      rawBody?: Buffer;
     }
   }
 }

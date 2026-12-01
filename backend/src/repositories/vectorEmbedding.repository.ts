@@ -1,4 +1,7 @@
 import prisma from '../config/database';
+import { InvalidParameterError } from '../errors/validation.errors';
+
+export const PGVECTOR_DIMENSION = 768;
 
 export interface VectorEmbeddingRecord {
   id: string;
@@ -27,6 +30,54 @@ export interface SearchSimilarInput {
   minSimilarity?: number;
 }
 
+/**
+ * Validates a numerical embedding vector against strict pgvector constraints:
+ * 1. Must be an actual array.
+ * 2. Must not be empty.
+ * 3. Must match the exact required dimension (768).
+ * 4. Every element must be a finite JavaScript number (rejects NaN, Infinity, -Infinity, strings, null, undefined).
+ *
+ * Returns the validated serialized pgvector textual representation: `[x1,x2,...,x768]`.
+ */
+export function validateAndSerializeEmbedding(
+  embedding: unknown,
+  paramName = 'embedding',
+  expectedDimension: number = PGVECTOR_DIMENSION
+): string {
+  if (!Array.isArray(embedding)) {
+    throw new InvalidParameterError(
+      paramName,
+      `Parameter '${paramName}' must be a numeric array. Received: ${typeof embedding}`
+    );
+  }
+
+  if (embedding.length === 0) {
+    throw new InvalidParameterError(
+      paramName,
+      `Parameter '${paramName}' must not be empty.`
+    );
+  }
+
+  if (embedding.length !== expectedDimension) {
+    throw new InvalidParameterError(
+      paramName,
+      `Parameter '${paramName}' has invalid dimension ${embedding.length}. Expected exact dimension ${expectedDimension}.`
+    );
+  }
+
+  for (let i = 0; i < embedding.length; i++) {
+    const val = embedding[i];
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      throw new InvalidParameterError(
+        paramName,
+        `Parameter '${paramName}' element at index ${i} is not a finite number. Received: ${String(val)}`
+      );
+    }
+  }
+
+  return `[${embedding.join(',')}]`;
+}
+
 export class VectorEmbeddingRepository {
   /**
    * Upsert a vector embedding record for a decision or evidence artifact.
@@ -34,7 +85,7 @@ export class VectorEmbeddingRepository {
    */
   async upsertEmbedding(input: UpsertEmbeddingInput): Promise<void> {
     const { projectId, entityType, entityId, content, embedding, metadata = {} } = input;
-    const vectorString = `[${embedding.join(',')}]`;
+    const vectorString = validateAndSerializeEmbedding(embedding, 'embedding', PGVECTOR_DIMENSION);
     const metadataString = JSON.stringify(metadata);
 
     await prisma.$executeRawUnsafe(
@@ -88,7 +139,7 @@ export class VectorEmbeddingRepository {
       minSimilarity = 0.0,
     } = input;
 
-    const vectorString = `[${queryEmbedding.join(',')}]`;
+    const vectorString = validateAndSerializeEmbedding(queryEmbedding, 'queryEmbedding', PGVECTOR_DIMENSION);
 
     type RawRow = {
       id: string;

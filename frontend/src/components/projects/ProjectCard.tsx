@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Project } from '@/types';
-import { FolderGit2, GitPullRequestDraft, Archive, ShieldCheck, Activity, Users } from 'lucide-react';
+import { FolderGit2, GitPullRequestDraft, Archive, ShieldCheck, Users } from 'lucide-react';
 import { Badge } from '@/components/common/Badge';
 
 interface ProjectCardProps {

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
 import { Decision, DecisionCategory, DecisionPriority } from '@/types';
-import { Plus, Trash2, FileText, HelpCircle, ShieldAlert } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 
 interface CreateDecisionModalProps {
   isOpen: boolean;

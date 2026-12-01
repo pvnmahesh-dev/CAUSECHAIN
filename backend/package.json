@@ -25,20 +25,43 @@
     "test:projects": "tsx src/tests/verifyProjectDiscovery.ts",
     "test:security": "tsx src/tests/verifyProductionSecurity.ts",
     "test:security-closure": "tsx src/tests/verifySecurityClosure.ts",
-    "test:evidence": "tsx src/tests/verifyEvidenceSecurity.ts"
+    "test:evidence": "tsx src/tests/verifyEvidenceSecurity.ts",
+    "test:dr": "tsx src/tests/verifyDisasterRecoverySimulation.ts",
+    "test:runtime": "tsx src/tests/verifyProductionRuntime.ts",
+    "test:runtime-closure": "tsx src/tests/verifyPhase535Closure.ts",
+    "test:oauth": "tsx src/tests/verifyGoogleOAuth.ts",
+    "test:hoisting": "tsx src/tests/verifyHoisting.ts",
+    "test:billing": "tsx src/tests/verifyBillingPayment.ts",
+    "test:realtime": "tsx src/tests/verifyRealtimeCollaboration.ts",
+    "test:staging-readiness": "tsx src/tests/verifyStagingDeploymentReadiness.ts",
+    "test:pgvector-contract": "tsx src/tests/verifyPgvectorContract.ts",
+    "test:vector-validation": "tsx src/tests/verifyVectorEmbeddingValidation.ts",
+    "test:evidence-concurrency": "tsx src/tests/verifyEvidenceConcurrencyAndRecovery.ts",
+    "test:staging-compatibility": "tsx src/tests/verifyStagingCompatibility.ts",
+    "test:audit-runtime": "tsx src/tests/verifyPhase8B2B2Runtime.ts",
+    "test:evidence-closure": "tsx src/tests/verifyPhase8B2B2AEvidenceClosure.ts",
+    "test:dual-connection": "tsx src/tests/verifyDualConnectionPrisma.ts",
+    "test:lifecycle-prisma7": "tsx src/tests/verifyPrisma7Lifecycle.ts",
+    "test:migration-guard": "tsx src/tests/verifyMigrationValidationWrapper.ts",
+    "migrate:status": "tsx src/scripts/validateMigrationEnv.ts migrate status",
+    "migrate:deploy": "tsx src/scripts/validateMigrationEnv.ts migrate deploy"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
-    "@prisma/client": "^6.4.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "argon2": "^0.45.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "google-auth-library": "^11.3.4",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.24.9",
     "morgan": "^1.10.0",
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "pg": "8.23.1",
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
@@ -47,9 +70,11 @@
     "@types/morgan": "^1.9.9",
     "@types/multer": "^2.3.0",
     "@types/node": "^22.13.4",
-    "prisma": "^6.4.1",
+    "@types/pg": "8.23.1",
+    "prisma": "7.10.1",
     "rimraf": "^6.0.1",
+    "socket.io-client": "^4.8.4",
     "tsx": "^4.19.3",
-    "typescript": "^5.7.3"
+    "typescript": "5.9.3"
   }
 }

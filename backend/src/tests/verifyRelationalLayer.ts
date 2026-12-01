@@ -24,7 +24,7 @@ import {
   RelationshipType,
   AssumptionStatus,
   Prisma,
-} from '@prisma/client';
+} from '../lib/prisma';
 
 interface TestResult {
   step: string;
@@ -334,7 +334,7 @@ export async function runVerificationSuite(): Promise<boolean> {
     // Test 12: SQL Multi-Table Complex Join Demonstration
     // -------------------------------------------------------------
     const multiTableJoin = await prisma.$queryRaw<any[]>`
-      SELECT 
+      SELECT
         d.id AS decision_id,
         d.code,
         d.title,

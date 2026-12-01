@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { RecommendationLevel, Prisma } from '@prisma/client';
+import { RecommendationLevel, Prisma } from '../lib/prisma';
 import prisma from '../config/database';
 import {
   ScenarioRepository,
@@ -14,6 +14,8 @@ import {
 import {
   validateRequiredString,
 } from '../middleware/validateParams';
+import { realtimeService } from '../realtime/realtime.service';
+import { REALTIME_EVENT_TYPES } from '../realtime/realtime.types';
 
 export class ScenarioController {
   private repo: ScenarioRepository;
@@ -127,6 +129,21 @@ export class ScenarioController {
         recommendationLevel,
         createdById,
       });
+
+      // Publish real-time SCENARIO_CREATED event
+      try {
+        await realtimeService.recordAndBroadcast(projectId, REALTIME_EVENT_TYPES.SCENARIO_CREATED, {
+          id: scenario.id,
+          decisionId,
+          name: scenario.name,
+          impactScore: scenario.impactScore,
+          recommendationLevel: scenario.recommendationLevel,
+          createdById: scenario.createdById,
+          createdAt: scenario.createdAt,
+        });
+      } catch (rtErr: any) {
+        // Non-blocking
+      }
 
       res.status(201).json({
         status: 'success',
@@ -261,6 +278,19 @@ export class ScenarioController {
 
       const updated = await this.repo.update(id, updateData);
 
+      // Publish real-time SCENARIO_UPDATED event
+      try {
+        await realtimeService.recordAndBroadcast(projectId, REALTIME_EVENT_TYPES.SCENARIO_UPDATED, {
+          id: updated.id,
+          decisionId: updated.decisionId,
+          name: updated.name,
+          impactScore: updated.impactScore,
+          recommendationLevel: updated.recommendationLevel,
+        });
+      } catch (rtErr: any) {
+        // Non-blocking
+      }
+
       res.status(200).json({
         status: 'success',
         statusCode: 200,
@@ -306,6 +336,16 @@ export class ScenarioController {
       }
 
       await this.repo.delete(id);
+
+      // Publish real-time SCENARIO_DELETED event
+      try {
+        await realtimeService.recordAndBroadcast(projectId, REALTIME_EVENT_TYPES.SCENARIO_DELETED, {
+          id,
+          decisionId: scenario.decisionId,
+        });
+      } catch (rtErr: any) {
+        // Non-blocking
+      }
 
       res.status(200).json({
         status: 'success',

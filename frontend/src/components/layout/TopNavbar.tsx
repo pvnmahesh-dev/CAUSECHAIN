@@ -10,11 +10,13 @@ import {
   ChevronDown,
   User,
   LogOut,
-  CheckCircle2,
-  AlertTriangle,
   FolderGit2,
 } from 'lucide-react';
 import { checkBackendHealth } from '@/services/api';
+import { ConnectionStatusBadge } from '@/components/realtime/ConnectionStatusBadge';
+import { CollaboratorPresencePile } from '@/components/realtime/CollaboratorPresencePile';
+import { LiveActivityFeed } from '@/components/realtime/LiveActivityFeed';
+import { useSocket } from '@/lib/realtime/SocketContext';
 
 interface TopNavbarProps {
   onOpenMobileSidebar: () => void;
@@ -26,9 +28,10 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   onOpenSearch,
 }) => {
   const pathname = usePathname();
+  const { unreadNotificationCount } = useSocket();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'offline'>('checking');
+  const [, setBackendStatus] = useState<'checking' | 'connected' | 'offline'>('checking');
 
   // Verify real backend status from Phase 1
   useEffect(() => {
@@ -125,34 +128,13 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           </kbd>
         </button>
 
-        {/* Backend health status badge */}
-        <div
-          title={
-            backendStatus === 'connected'
-              ? 'Phase 1 Express Backend: Operational'
-              : backendStatus === 'offline'
-                ? 'Phase 1 Express Backend: Offline (Start backend with npm start)'
-                : 'Checking backend status...'
-          }
-          className={`hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border ${backendStatus === 'connected'
-              ? 'bg-emerald-950/40 text-emerald-300 border-emerald-800/40'
-              : backendStatus === 'offline'
-                ? 'bg-amber-950/40 text-amber-300 border-amber-800/40'
-                : 'bg-slate-800/40 text-slate-400 border-slate-700'
-            }`}
-        >
-          <span
-            className={`h-2 w-2 rounded-full ${backendStatus === 'connected'
-                ? 'bg-emerald-400'
-                : backendStatus === 'offline'
-                  ? 'bg-amber-400'
-                  : 'bg-slate-400'
-              }`}
-          />
-          <span>API: {backendStatus}</span>
-        </div>
+        {/* Live Collaborator Presence Pile */}
+        <CollaboratorPresencePile />
 
-        {/* Notifications */}
+        {/* Real-time Connection Status Badge */}
+        <ConnectionStatusBadge />
+
+        {/* Real-time Activity Notifications */}
         <div className="relative">
           <button
             onClick={() => {
@@ -160,41 +142,23 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
               setUserDropdownOpen(false);
             }}
             className="p-2 rounded-xl bg-[#11182A] hover:bg-[#172036] border border-[#273249] text-slate-400 hover:text-white transition-colors relative"
-            aria-label="Notifications"
+            aria-label="Live Activity Notifications"
           >
             <Bell className="h-4 w-4" />
-            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
+            {unreadNotificationCount > 0 ? (
+              <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-cyan-500 text-black font-bold text-[9px] flex items-center justify-center font-mono">
+                {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+              </span>
+            ) : (
+              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            )}
           </button>
 
-          {/* Notifications dropdown */}
-          {notificationsOpen && (
-            <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-[#273249] bg-[#11182A] shadow-2xl p-4 text-xs space-y-3 z-50">
-              <div className="flex items-center justify-between pb-2 border-b border-[#273249]">
-                <span className="font-semibold text-slate-200">Forensic Alerts</span>
-                <span className="text-[10px] font-mono text-cyan-400">3 Unread</span>
-              </div>
-              <div className="space-y-2 max-h-64 overflow-y-auto">
-                <div className="p-2.5 rounded-lg bg-[#172036] border border-rose-900/40 space-y-1">
-                  <div className="flex items-center gap-1.5 text-rose-400 font-semibold text-[11px]">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    <span>Contradiction in DEC-112</span>
-                  </div>
-                  <p className="text-slate-400 text-[11px] leading-snug">
-                    Risk Analyst flagged conflict with 2025 MongoDB post-mortem RCA.
-                  </p>
-                </div>
-                <div className="p-2.5 rounded-lg bg-[#172036] border border-emerald-900/40 space-y-1">
-                  <div className="flex items-center gap-1.5 text-emerald-400 font-semibold text-[11px]">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>Evidence EV-1 Validated</span>
-                  </div>
-                  <p className="text-slate-400 text-[11px] leading-snug">
-                    Evidence Analyst verified 4.2ms pgvector HNSW benchmark methodology.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* Live Activity Feed dropdown */}
+          <LiveActivityFeed
+            isOpen={notificationsOpen}
+            onClose={() => setNotificationsOpen(false)}
+          />
         </div>
 
         {/* User profile dropdown */}

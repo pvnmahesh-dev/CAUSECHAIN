@@ -4,7 +4,7 @@ import {
   DecisionPriority,
   DecisionStatus,
   Prisma,
-} from '@prisma/client';
+} from '../lib/prisma';
 import prisma from '../config/database';
 import {
   DecisionRepository,
@@ -29,6 +29,9 @@ import {
   validateOptionalString,
   isValidUuid,
 } from '../middleware/validateParams';
+import { cacheService, cacheKeyBuilder } from '../services/cache';
+import { realtimeService } from '../realtime/realtime.service';
+import { REALTIME_EVENT_TYPES } from '../realtime/realtime.types';
 
 export class DecisionController {
   private repo: DecisionRepository;
@@ -147,18 +150,36 @@ export class DecisionController {
         [sortBy]: sortOrder,
       };
 
-      // 4. Authoritative repository query
-      const result = await this.repo.findMany({
-        projectId,
+      // 4. Authoritative repository query with transparent cache read-through
+      const queryParams = {
+        page,
+        limit,
         status,
         category,
         priority,
         authorId,
         search,
-        skip,
-        take,
-        orderBy,
-      });
+        sortBy,
+        sortOrder,
+      };
+      const cacheKey = cacheKeyBuilder.projectDecisions(projectId, queryParams);
+
+      const result = await cacheService.getOrSet(
+        cacheKey,
+        () =>
+          this.repo.findMany({
+            projectId,
+            status,
+            category,
+            priority,
+            authorId,
+            search,
+            skip,
+            take,
+            orderBy,
+          }),
+        60
+      );
 
       res.status(200).json({
         status: 'success',
@@ -281,30 +302,65 @@ export class DecisionController {
             }))
         : undefined;
 
-      // 4. Atomic creation
-      let decision;
+      // 4. Atomic creation with Transactional Outbox Pattern
+      let decision: any;
+      let stagedRealtimeEvent: any;
       try {
-        decision = await this.repo.createWithRelations({
-          code,
-          title,
-          description,
-          category,
-          status,
-          priority,
-          riskScore,
-          reasoning,
-          expectedOutcome,
-          actualOutcome,
-          projectId,
-          authorId,
-          assumptions,
-          alternatives,
+        await prisma.$transaction(async (tx) => {
+          decision = await this.repo.createWithRelations(
+            {
+              code,
+              title,
+              description,
+              category,
+              status,
+              priority,
+              riskScore,
+              reasoning,
+              expectedOutcome,
+              actualOutcome,
+              projectId,
+              authorId,
+              assumptions,
+              alternatives,
+            },
+            tx
+          );
+
+          // Atomically stage real-time outbox event in the same PostgreSQL transaction
+          stagedRealtimeEvent = await realtimeService.stageOutboxEvent(
+            tx,
+            projectId,
+            REALTIME_EVENT_TYPES.DECISION_CREATED,
+            {
+              id: decision.id,
+              code: decision.code,
+              title: decision.title,
+              status: decision.status,
+              priority: decision.priority,
+              category: decision.category,
+              authorId: decision.authorId,
+              createdAt: decision.createdAt,
+            }
+          );
         });
       } catch (err: any) {
         if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
           throw new DecisionCodeExistsError(code);
         }
         throw err;
+      }
+
+      // Invalidate cached query results for this project
+      await cacheService.invalidateProject(projectId);
+
+      // Publish real-time DECISION_CREATED event (post-commit)
+      if (stagedRealtimeEvent) {
+        try {
+          await realtimeService.publishStagedEvent(stagedRealtimeEvent);
+        } catch (rtErr: any) {
+          // Non-blocking: background outbox worker will retry pending event
+        }
       }
 
       res.status(201).json({
@@ -498,6 +554,35 @@ export class DecisionController {
           throw new RevisionVersionConflictError();
         }
         throw err;
+      }
+
+      // Invalidate cached query results for this project
+      await cacheService.invalidateProject(decision.projectId);
+
+      // Publish real-time DECISION_UPDATED and DECISION_REVISION_CREATED events
+      try {
+        await realtimeService.recordAndBroadcast(decision.projectId, REALTIME_EVENT_TYPES.DECISION_UPDATED, {
+          id: result.decision.id,
+          code: result.decision.code,
+          title: result.decision.title,
+          status: result.decision.status,
+          priority: result.decision.priority,
+          riskScore: result.decision.riskScore,
+          updatedAt: result.decision.updatedAt,
+        });
+
+        if (result.revision) {
+          await realtimeService.recordAndBroadcast(decision.projectId, REALTIME_EVENT_TYPES.DECISION_REVISION_CREATED, {
+            id: result.revision.id,
+            decisionId: decision.id,
+            version: result.revision.version,
+            changeSummary: result.revision.changeSummary,
+            authorId: result.revision.authorId,
+            createdAt: result.revision.createdAt,
+          });
+        }
+      } catch (rtErr: any) {
+        // Non-blocking for HTTP response if realtime fails
       }
 
       res.status(200).json({
@@ -787,6 +872,19 @@ export class DecisionController {
 
       // 4. Perform deletion
       await this.repo.delete(decision.id);
+
+      // Invalidate cached query results for this project
+      await cacheService.invalidateProject(decision.projectId);
+
+      // Publish real-time DECISION_DELETED event
+      try {
+        await realtimeService.recordAndBroadcast(decision.projectId, REALTIME_EVENT_TYPES.DECISION_DELETED, {
+          id: decision.id,
+          code: decision.code,
+        });
+      } catch (rtErr: any) {
+        // Non-blocking for HTTP response if realtime fails
+      }
 
       res.status(200).json({
         status: 'success',

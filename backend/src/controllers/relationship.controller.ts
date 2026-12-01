@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { RelationshipType } from '@prisma/client';
+import { RelationshipType } from '../lib/prisma';
 import prisma from '../config/database';
 import {
   DecisionRelationshipRepository,
@@ -15,6 +15,8 @@ import {
   validateOptionalString,
   isValidUuid,
 } from '../middleware/validateParams';
+import { realtimeService } from '../realtime/realtime.service';
+import { REALTIME_EVENT_TYPES } from '../realtime/realtime.types';
 
 export class RelationshipController {
   private repo: DecisionRelationshipRepository;
@@ -74,6 +76,19 @@ export class RelationshipController {
         },
         projectId
       );
+
+      // Publish real-time RELATIONSHIP_CREATED event
+      try {
+        await realtimeService.recordAndBroadcast(projectId, REALTIME_EVENT_TYPES.RELATIONSHIP_CREATED, {
+          id: relationship.id,
+          sourceDecisionId: relationship.sourceDecisionId,
+          targetDecisionId: relationship.targetDecisionId,
+          type: relationship.type,
+          weight: relationship.weight,
+        });
+      } catch (rtErr: any) {
+        // Non-blocking
+      }
 
       res.status(201).json({
         status: 'success',
@@ -183,6 +198,15 @@ export class RelationshipController {
       const id = req.params.id as string;
 
       await this.repo.deleteInProject(id, projectId);
+
+      // Publish real-time RELATIONSHIP_DELETED event
+      try {
+        await realtimeService.recordAndBroadcast(projectId, REALTIME_EVENT_TYPES.RELATIONSHIP_DELETED, {
+          id,
+        });
+      } catch (rtErr: any) {
+        // Non-blocking
+      }
 
       res.status(200).json({
         status: 'success',

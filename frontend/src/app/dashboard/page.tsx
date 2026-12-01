@@ -2,29 +2,16 @@
 
 import React, { useState } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { MetricCard } from '@/components/dashboard/MetricCard';
 import { DecisionActivityTimeline } from '@/components/dashboard/DecisionActivityTimeline';
 import { StatusDistributionChart } from '@/components/dashboard/StatusDistributionChart';
-import { EvidenceCoverageChart } from '@/components/dashboard/EvidenceCoverageChart';
 import { RecentDecisionsTable } from '@/components/dashboard/RecentDecisionsTable';
 import { CouncilActivityFeed } from '@/components/dashboard/CouncilActivityFeed';
 import { RiskOverviewCard } from '@/components/dashboard/RiskOverviewCard';
-import { DemoDataBanner } from '@/components/common/DemoDataBanner';
 import { Button } from '@/components/common/Button';
 import { CreateDecisionModal } from '@/components/decisions/CreateDecisionModal';
-import { DEMO_PROJECTS, DEMO_DECISIONS, getEvidenceStats, getProjectStats } from '@/data/mockData';
+import { DEMO_PROJECTS, DEMO_DECISIONS, getEvidenceStats } from '@/data/mockData';
 import { Decision } from '@/types';
-import {
-  GitPullRequestDraft,
-  Clock,
-  HelpCircle,
-  AlertOctagon,
-  ShieldCheck,
-  CheckCircle,
-  Plus,
-  Activity,
-  Layers,
-} from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 export default function DashboardPage() {
   const [selectedProject, setSelectedProject] = useState('all');
@@ -33,18 +20,12 @@ export default function DashboardPage() {
   const [decisions, setDecisions] = useState<Decision[]>(DEMO_DECISIONS);
 
   const evidenceStats = getEvidenceStats();
-  const projectStats = getProjectStats();
 
-  const totalDecisionsCount = decisions.length;
-  const pendingReviewsCount = decisions.filter(
-    (d) => d.status === 'under-review' || d.status === 'review'
-  ).length;
   const activeAssumptionsCount = decisions.reduce(
     (acc, d) => acc + (d.assumptions?.length || 0),
     0
   );
   const contradictionsCount = decisions.filter((d) => d.status === 'contested').length;
-  const realizedOutcomesCount = decisions.filter((d) => Boolean(d.actualOutcome)).length;
 
   const handleDecisionCreated = (newDec: Decision) => {
     setDecisions([newDec, ...decisions]);

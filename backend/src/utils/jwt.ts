@@ -79,6 +79,7 @@ export interface AccessTokenPayloadInput {
   email: string;
   name: string;
   globalRole: string;
+  auth_time?: number;
 }
 
 export interface AccessTokenClaims extends AccessTokenPayloadInput {
@@ -87,6 +88,7 @@ export interface AccessTokenClaims extends AccessTokenPayloadInput {
   aud: string;
   iat: number;
   exp: number;
+  auth_time?: number;
 }
 
 export interface SignTokenOptions {
@@ -161,11 +163,13 @@ export function signAccessToken(
     subject: payload.sub,
   };
 
+  const now = Math.floor(Date.now() / 1000);
   const tokenData = {
     email: payload.email,
     name: payload.name,
     globalRole: payload.globalRole,
     type: 'access' as const,
+    auth_time: payload.auth_time !== undefined ? payload.auth_time : now,
   };
 
   return jwt.sign(tokenData, secret, signOptions);
@@ -294,5 +298,6 @@ export function verifyAccessToken(
     aud: typeof claims.aud === 'string' ? claims.aud : expectedAudience,
     iat: typeof claims.iat === 'number' ? claims.iat : 0,
     exp: typeof claims.exp === 'number' ? claims.exp : 0,
+    auth_time: typeof claims.auth_time === 'number' ? claims.auth_time : undefined,
   };
 }

@@ -1,23 +1,36 @@
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import path from 'path';
-import { resolveMongoUri } from './env';
+import fs from 'fs';
+import { resolveAppEnv, resolveMongoUri, resolveStagingProfile } from './env';
 
-// Ensure environment variables are loaded
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+// Ensure environment variables are loaded (supports running from backend/ or project root)
+const envCandidate = path.resolve(process.cwd(), '.env');
+const backendEnvCandidate = path.resolve(process.cwd(), 'backend', '.env');
+const resolvedEnvPath = fs.existsSync(envCandidate)
+  ? envCandidate
+  : fs.existsSync(backendEnvCandidate)
+  ? backendEnvCandidate
+  : path.resolve(__dirname, '../../.env');
+dotenv.config({ path: resolvedEnvPath });
 
 /**
  * Resolves the appropriate MongoDB URI based on NODE_ENV.
  */
 export function getMongoUri(): string {
-  if (process.env.NODE_ENV === 'test') {
+  const nodeEnv = process.env.NODE_ENV || 'development';
+  if (nodeEnv === 'test') {
     return (
       process.env.TEST_MONGODB_URI ||
       'mongodb://127.0.0.1:27017/causechain_test'
     );
   }
-  return resolveMongoUri(process.env.MONGODB_URI, process.env.NODE_ENV || 'development') ||
-    'mongodb://127.0.0.1:27017/causechain_dev';
+  const appEnv = resolveAppEnv(process.env.APP_ENV, nodeEnv);
+  const stagingProfile = resolveStagingProfile(process.env.STAGING_PROFILE, appEnv, nodeEnv);
+  return (
+    resolveMongoUri(process.env.MONGODB_URI, nodeEnv, stagingProfile, appEnv) ||
+    'mongodb://127.0.0.1:27017/causechain_dev'
+  );
 }
 
 /**
@@ -66,6 +79,21 @@ export async function disconnectMongo(): Promise<void> {
       console.log('[MongoDB] Disconnected successfully');
     }
   }
+}
+
+/**
+ * Checks whether MongoDB is actively connected and ready for queries.
+ */
+export function isMongoConnected(): boolean {
+  return mongoose.connection.readyState === 1;
+}
+
+/**
+ * Disables Mongoose command buffering so queries fail fast (0ms) instead of hanging for 10s
+ * when MongoDB is deliberately deferred in staging.
+ */
+export function disableMongoCommandBuffering(): void {
+  mongoose.set('bufferCommands', false);
 }
 
 /**

@@ -4,11 +4,7 @@ import React, { useState } from 'react';
 import {
   CheckCircle,
   AlertTriangle,
-  Compass,
   Download,
-  ThumbsUp,
-  RotateCcw,
-  ShieldCheck,
   Hash,
 } from 'lucide-react';
 import { Button } from '@/components/common/Button';

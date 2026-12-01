@@ -5,7 +5,7 @@ import { Modal } from '@/components/common/Modal';
 import { Button } from '@/components/common/Button';
 import { EvidenceItem } from '@/types';
 import { Badge } from '@/components/common/Badge';
-import { Link2, Hash, FileText, CheckCircle2, AlertOctagon, Download } from 'lucide-react';
+import { Link2, Hash } from 'lucide-react';
 
 interface EvidenceDetailModalProps {
   evidence: EvidenceItem | null;

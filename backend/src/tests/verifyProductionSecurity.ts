@@ -75,7 +75,7 @@ async function runSecuritySuite() {
   pass('1.4 Production strictly prohibits blind TRUST_PROXY=true', 'Enforces explicit CIDR/hop');
 
   // 1.5 Valid production configurations succeed
-  const validDb = resolveDatabaseUrl('postgresql://user:pass@db.prod.internal:5432/causechain_prod?sslmode=require', 'production');
+  const validDb = resolveDatabaseUrl('postgresql://causechain_app:pass@db.prod.internal:5432/causechain_prod?sslmode=verify-full', 'production');
   assert.strictEqual(validDb?.includes('causechain_prod'), true);
 
   const validMongo = resolveMongoUri('mongodb://user:pass@mongo.prod.internal:27017/causechain_prod?tls=true', 'production');

@@ -23,7 +23,7 @@ import {
   DecisionStatus,
   DecisionCategory,
   DecisionPriority,
-} from '@prisma/client';
+} from '../lib/prisma';
 import { EvidenceDocumentModel } from '../models/evidenceDocument.model';
 import { createApp } from '../server';
 

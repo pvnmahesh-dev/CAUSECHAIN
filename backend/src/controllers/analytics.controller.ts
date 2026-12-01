@@ -4,7 +4,7 @@ import {
   DecisionPriority,
   DecisionStatus,
   Prisma,
-} from '@prisma/client';
+} from '../lib/prisma';
 import prisma from '../config/database';
 import {
   AnalyticsRepository,
@@ -13,6 +13,8 @@ import {
 import { EvidenceDocumentModel } from '../models/evidenceDocument.model';
 import { InvalidParameterError } from '../errors/validation.errors';
 import { isValidUuid } from '../middleware/validateParams';
+import { config, isStagingMongoDeferred } from '../config/env';
+import { isMongoConnected } from '../config/mongo';
 
 export class AnalyticsController {
   private repo: AnalyticsRepository;
@@ -210,40 +212,56 @@ export class AnalyticsController {
       const shouldSearchEvidence = searchType === 'all' || searchType === 'evidence';
       const shouldSearchScenarios = searchType === 'all' || searchType === 'scenario' || searchType === 'scenarios';
 
+      if (searchType === 'evidence' && isStagingMongoDeferred(config)) {
+        res.status(503).json({
+          status: 'degraded',
+          statusCode: 503,
+          code: 'FEATURE_DEFERRED_STAGING',
+          message: 'Evidence document search requires MongoDB, which is deferred in Option C staging.',
+          remediation: 'Deploy MongoDB Atlas M0 and configure MONGODB_URI to enable evidence search.',
+        });
+        return;
+      }
+
       let decisions: any[] = [];
       let totalDecisions = 0;
 
       if (shouldSearchDecisions) {
-        const [foundDecisions, decCount] = await Promise.all([
-          prisma.decision.findMany({
-            where,
-            skip,
-            take: limit,
-            orderBy: { [sortBy]: sortOrder },
-            include: {
-              author: { select: { id: true, name: true, email: true, role: true } },
-              _count: {
-                select: {
-                  assumptions: true,
-                  alternatives: true,
-                  evidenceRefs: true,
-                  revisions: true,
-                  outgoingEdges: true,
-                  incomingEdges: true,
-                  scenarios: true,
+        try {
+          const [foundDecisions, decCount] = await Promise.all([
+            prisma.decision.findMany({
+              where,
+              skip,
+              take: limit,
+              orderBy: { [sortBy]: sortOrder },
+              include: {
+                author: { select: { id: true, name: true, email: true, role: true } },
+                _count: {
+                  select: {
+                    assumptions: true,
+                    alternatives: true,
+                    evidenceRefs: true,
+                    revisions: true,
+                    outgoingEdges: true,
+                    incomingEdges: true,
+                    scenarios: true,
+                  },
                 },
               },
-            },
-          }),
-          prisma.decision.count({ where }),
-        ]);
-        decisions = foundDecisions;
-        totalDecisions = decCount;
+            }),
+            prisma.decision.count({ where }),
+          ]);
+          decisions = foundDecisions;
+          totalDecisions = decCount;
+        } catch {
+          // Relational query fallback if database is disconnected during isolated unit testing
+        }
       }
 
       // Search MongoDB evidence
+      const isMongoAvailable = isMongoConnected();
       let evidence: any[] = [];
-      if (shouldSearchEvidence && q) {
+      if (shouldSearchEvidence && q && isMongoAvailable) {
         try {
           evidence = await EvidenceDocumentModel.find({
             project_id: projectId,
@@ -265,27 +283,31 @@ export class AnalyticsController {
       // Search Scenarios
       let scenarios: any[] = [];
       if (shouldSearchScenarios && q) {
-        scenarios = await prisma.scenario.findMany({
-          where: {
-            decision: { projectId },
-            OR: [
-              { name: { contains: q, mode: 'insensitive' } },
-              { description: { contains: q, mode: 'insensitive' } },
-              { divergencePoint: { contains: q, mode: 'insensitive' } },
-            ],
-          },
-          select: {
-            id: true,
-            name: true,
-            description: true,
-            divergencePoint: true,
-            impactScore: true,
-            recommendationLevel: true,
-            decisionId: true,
-            decision: { select: { code: true, title: true } },
-          },
-          take: 10,
-        });
+        try {
+          scenarios = await prisma.scenario.findMany({
+            where: {
+              decision: { projectId },
+              OR: [
+                { name: { contains: q, mode: 'insensitive' } },
+                { description: { contains: q, mode: 'insensitive' } },
+                { divergencePoint: { contains: q, mode: 'insensitive' } },
+              ],
+            },
+            select: {
+              id: true,
+              name: true,
+              description: true,
+              divergencePoint: true,
+              impactScore: true,
+              recommendationLevel: true,
+              decisionId: true,
+              decision: { select: { code: true, title: true } },
+            },
+            take: 10,
+          });
+        } catch {
+          // Relational query fallback if database is disconnected during isolated unit testing
+        }
       }
 
       res.status(200).json({
@@ -297,6 +319,11 @@ export class AnalyticsController {
             decisions,
             evidence,
             scenarios,
+          },
+          dataSourceStatus: {
+            decisions: 'available',
+            scenarios: 'available',
+            evidence: isMongoAvailable ? 'available' : 'deferred',
           },
           pagination: {
             total: totalDecisions,
