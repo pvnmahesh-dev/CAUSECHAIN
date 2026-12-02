@@ -33,44 +33,61 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
   const variantStyles: Record<ButtonVariant, string> = {
     primary:
-      'bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold border border-amber-400/80 active:translate-y-px',
+      'bg-accent text-accent-ink font-bold border-2 border-ink shadow-[var(--shadow-card)] hover:-translate-x-px hover:-translate-y-px hover:shadow-[7px_7px_0_var(--color-accent-2)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-[2px_2px_0_var(--color-accent-2)]',
     ochre:
-      'bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold border border-amber-400/80 active:translate-y-px',
+      'bg-accent text-accent-ink font-bold border-2 border-ink shadow-[var(--shadow-card)] hover:-translate-x-px hover:-translate-y-px hover:shadow-[7px_7px_0_var(--color-accent-2)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-[2px_2px_0_var(--color-accent-2)]',
     cyan:
-      'bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold border border-amber-400/80 active:translate-y-px',
+      'bg-accent text-accent-ink font-bold border-2 border-ink shadow-[var(--shadow-card)] hover:-translate-x-px hover:-translate-y-px hover:shadow-[7px_7px_0_var(--color-accent-2)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-[2px_2px_0_var(--color-accent-2)]',
     emerald:
-      'bg-emerald-600 hover:bg-emerald-500 text-white font-medium border border-emerald-500 active:translate-y-px',
+      'bg-accent-2 text-accent-ink font-bold border-2 border-ink shadow-[6px_6px_0_var(--color-accent)] hover:-translate-x-px hover:-translate-y-px hover:shadow-[7px_7px_0_var(--color-accent)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-[2px_2px_0_var(--color-accent)]',
     blueprint:
-      'bg-blue-600 hover:bg-blue-500 text-white font-medium border border-blue-500 active:translate-y-px',
+      'bg-paper-2 hover:bg-paper-3 text-crt-c font-bold border-2 border-crt-c shadow-[4px_4px_0_var(--color-crt-c)] hover:-translate-x-px hover:-translate-y-px active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_var(--color-crt-c)]',
     secondary:
-      'bg-[#161C28] hover:bg-[#1F2738] text-slate-200 border border-[#1E2638] active:translate-y-px',
+      'bg-paper-2 hover:bg-paper-3 text-ink font-bold border-2 border-ink shadow-[var(--shadow-card)] hover:-translate-x-px hover:-translate-y-px hover:shadow-[7px_7px_0_var(--color-accent-2)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-[2px_2px_0_var(--color-accent-2)]',
     outline:
-      'bg-transparent hover:bg-[#161C28] text-slate-200 border border-[#1E2638] active:translate-y-px',
+      'bg-transparent hover:bg-paper-2 text-ink font-bold border-2 border-ink shadow-[var(--shadow-card)] hover:-translate-x-px hover:-translate-y-px hover:shadow-[7px_7px_0_var(--color-accent-2)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-[2px_2px_0_var(--color-accent-2)]',
     ghost:
-      'bg-transparent hover:bg-[#161C28] text-slate-300 hover:text-white',
+      'bg-transparent hover:bg-paper-2 text-ink-2 hover:text-ink font-bold border-2 border-transparent hover:border-rule',
     danger:
-      'bg-rose-700 hover:bg-rose-600 text-white font-medium border border-rose-600 active:translate-y-px',
+      'bg-paper-2 hover:bg-crt-r text-crt-r hover:text-accent-ink font-bold border-2 border-crt-r shadow-[4px_4px_0_var(--color-crt-r)] hover:-translate-x-px hover:-translate-y-px active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_var(--color-crt-r)]',
   };
 
   const sizeStyles: Record<ButtonSize, string> = {
-    sm: 'text-xs px-2.5 py-1.5 rounded-[2px] gap-1.5 font-mono',
-    md: 'text-xs px-3.5 py-2 rounded-[2px] gap-2 font-medium',
-    lg: 'text-sm px-4 py-2.5 rounded-[2px] gap-2.5 font-medium',
+    sm: 'text-xs px-3 py-1.5 min-h-[32px] rounded-none gap-1.5 font-body',
+    md: 'text-sm px-4 py-2 min-h-[38px] rounded-none gap-2 font-body',
+    lg: 'text-sm px-5 py-2.5 min-h-[44px] rounded-none gap-2.5 font-body',
   };
 
   return (
     <button
-      className={`inline-flex items-center justify-center transition-colors duration-100 focus:outline-none focus:ring-1 focus:ring-amber-400/60 disabled:opacity-40 disabled:cursor-not-allowed select-none ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
+      className={`group/btn inline-flex items-center justify-center whitespace-nowrap [transition:translate_var(--dur-fast)_var(--ease-press),box-shadow_var(--dur-fast)_var(--ease-press),background-color_var(--dur-fast)_var(--ease-arcade),color_var(--dur-fast)_var(--ease-arcade),border-color_var(--dur-fast)_var(--ease-arcade)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-55 disabled:cursor-not-allowed disabled:translate-none disabled:shadow-none select-none ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
       disabled={disabled || loading}
       {...props}
     >
       {loading ? (
-        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+        <span
+          aria-hidden="true"
+          className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+        />
       ) : (
         <>
-          {icon && iconPosition === 'left' && <span className="shrink-0">{icon}</span>}
+          {icon && iconPosition === 'left' && (
+            <span
+              className="shrink-0 [transition:transform_var(--dur-fast)_var(--ease-arcade)] group-hover/btn:not-disabled:-translate-x-[1px]"
+              aria-hidden="true"
+            >
+              {icon}
+            </span>
+          )}
           {children}
-          {icon && iconPosition === 'right' && <span className="shrink-0">{icon}</span>}
+          {icon && iconPosition === 'right' && (
+            <span
+              className="shrink-0 [transition:transform_var(--dur-fast)_var(--ease-arcade)] group-hover/btn:not-disabled:translate-x-[2px]"
+              aria-hidden="true"
+            >
+              {icon}
+            </span>
+          )}
         </>
       )}
     </button>

@@ -33,25 +33,30 @@ export default function DashboardPage() {
 
   return (
     <AppLayout>
-      <div className="space-y-4 font-mono">
-        {/* Forensic Inquest Alert Triage Banner */}
-        <div className="p-3 rounded-[2px] bg-[#12161F] border border-[#1E2638] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
-            <span className="text-slate-200">
-              <strong className="text-rose-400 uppercase">[INQUEST ADVISORY]:</strong>{' '}
-              {contradictionsCount} active contradiction requires architectural triage. 5 untested axioms approaching review threshold.
-            </span>
+      <div className="space-y-6 font-body">
+        {/* Arcade Command Header & Context Controls */}
+        <div className="arcade-well arcade-crt-grille p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="relative z-10 min-w-0 space-y-1">
+            <h1 className="arcade-rgb-split text-2xl sm:text-3xl text-ink">
+              Inquest Case Board
+            </h1>
+            <p className="text-sm text-ink-2">
+              Active triage, empirical corroboration, and architectural fault lines.
+            </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
             {/* Project Context Selector */}
+            <label htmlFor="dashboard-project-filter" className="visually-hidden">
+              Filter by workspace
+            </label>
             <select
+              id="dashboard-project-filter"
               value={selectedProject}
               onChange={(e) => setSelectedProject(e.target.value)}
-              className="px-2 py-1 rounded-[2px] bg-[#0E1118] border border-[#1E2638] text-slate-200 text-xs focus:outline-none focus:border-amber-400 font-mono"
+              className="arcade-input min-h-[36px] px-3 py-1.5 text-xs font-bold text-ink"
             >
-              <option value="all">All Workspaces (4)</option>
+              <option value="all">All Workspaces ({DEMO_PROJECTS.length})</option>
               {DEMO_PROJECTS.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -60,10 +65,14 @@ export default function DashboardPage() {
             </select>
 
             {/* Date Range Selector */}
+            <label htmlFor="dashboard-date-filter" className="visually-hidden">
+              Filter by date range
+            </label>
             <select
+              id="dashboard-date-filter"
               value={dateRange}
               onChange={(e) => setDateRange(e.target.value)}
-              className="px-2 py-1 rounded-[2px] bg-[#0E1118] border border-[#1E2638] text-slate-200 text-xs focus:outline-none focus:border-amber-400 font-mono"
+              className="arcade-input min-h-[36px] px-3 py-1.5 text-xs font-bold text-ink"
             >
               <option value="7d">Last 7 Days</option>
               <option value="30d">Last 30 Days</option>
@@ -74,7 +83,8 @@ export default function DashboardPage() {
             <Button
               variant="ochre"
               size="sm"
-              icon={<Plus className="h-3 w-3" />}
+              className="min-h-[36px]"
+              icon={<Plus className="h-3.5 w-3.5" />}
               onClick={() => setIsCreateModalOpen(true)}
             >
               Draft ADR
@@ -82,117 +92,142 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* 3 Strategic Investigative Vectors (Replacing Generic KPI Card Grids) */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {/* Forensic Inquest Alert Triage Banner */}
+        <div
+          role="status"
+          className={`p-3.5 rounded-card bg-paper-2 border-2 border-rule border-l-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs ${
+            contradictionsCount > 0 ? 'border-l-crt-r' : 'border-l-accent-2'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className={`h-2.5 w-2.5 rounded-none shrink-0 ${
+                contradictionsCount > 0 ? 'bg-crt-r' : 'bg-accent-2'
+              }`}
+            />
+            <span className="text-ink-2">
+              <strong className={contradictionsCount > 0 ? 'text-crt-r font-bold' : 'text-accent-2 font-bold'}>
+                Inquest advisory:
+              </strong>{' '}
+              {contradictionsCount} active contradiction requires architectural triage. 5 untested axioms approaching review threshold.
+            </span>
+          </div>
+          <span className="text-xs font-bold text-muted num shrink-0">
+            {decisions.length} records indexed
+          </span>
+        </div>
+
+        {/* 3 Strategic Investigative Vectors — Arcade Score-Line Strip */}
+        <section
+          aria-label="Strategic investigative vectors"
+          className="arcade-stagger arcade-enter grid grid-cols-1 md:grid-cols-3 divide-y-2 md:divide-y-0 md:divide-x-2 divide-rule bg-paper-2 border-2 border-rule rounded-card overflow-hidden"
+        >
           {/* Vector 1: Contradictions & Fault Lines */}
-          <div className="p-4 rounded-[2px] bg-[#12161F] border border-rose-900/60 space-y-3 flex flex-col justify-between">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] text-rose-400 font-bold uppercase tracking-wider">
-                  [ VECTOR 01 // CONTRADICTION EXPOSURE ]
+          <div className="p-4 sm:p-5 flex flex-col justify-between gap-4 border-t-4 border-t-crt-r">
+            <div className="space-y-2">
+              <div className="flex items-baseline gap-2.5">
+                <span className="arcade-figure text-[40px] sm:text-[44px] text-crt-r">
+                  {contradictionsCount}
                 </span>
-                <span className="px-1.5 py-0.5 rounded-[2px] bg-rose-950/60 text-rose-300 border border-rose-800/80 text-[10px] font-bold">
-                  {contradictionsCount > 0 ? `${contradictionsCount} CRITICAL FAULT` : 'ZERO FAULTS'}
+                <span className="text-xs font-bold text-ink-2">
+                  {contradictionsCount === 1 ? 'critical fault' : 'critical faults'}
                 </span>
               </div>
-              <h3 className="text-sm font-bold text-white uppercase tracking-tight">
-                Architectural Fault Lines
-              </h3>
-              <p className="text-[11px] text-slate-400 font-sans leading-relaxed">
+              <h2 className="text-base font-black text-ink">
+                Architectural fault lines
+              </h2>
+              <p className="text-xs text-ink-2 leading-relaxed">
                 {contradictionsCount > 0
                   ? 'Decisions exhibiting conflicting assumptions or regressing historical incident post-mortems.'
                   : 'All active decisions are causally aligned with zero detected structural contradictions.'}
               </p>
             </div>
 
-            <div className="pt-3 border-t border-[#1E2638] flex items-center justify-between text-xs">
-              <span className="text-[11px] font-mono text-slate-400">
-                Blast Index: <strong className="text-rose-400 font-bold">HIGH (5 Hops)</strong>
+            <div className="pt-3 border-t border-rule flex items-center justify-between gap-2 text-xs">
+              <span className="text-muted num">
+                Blast index: <strong className="text-crt-r font-bold">High (5 hops)</strong>
               </span>
               <a
                 href="/ai-council"
-                className="text-amber-400 hover:text-amber-300 font-bold text-[11px] underline"
+                className="text-accent-2 hover:text-accent font-bold underline decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus"
               >
-                [ CROSS-EXAMINE ]
+                Cross-examine
               </a>
             </div>
           </div>
 
           {/* Vector 2: Evidentiary Grounding & Proof */}
-          <div className="p-4 rounded-[2px] bg-[#12161F] border border-emerald-900/60 space-y-3 flex flex-col justify-between">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">
-                  [ VECTOR 02 // EMPIRICAL GROUNDING ]
+          <div className="p-4 sm:p-5 flex flex-col justify-between gap-4 border-t-4 border-t-accent-2">
+            <div className="space-y-2">
+              <div className="flex items-baseline gap-2.5">
+                <span className="arcade-figure text-[40px] sm:text-[44px] text-accent-2">
+                  {evidenceStats.coveragePct}%
                 </span>
-                <span className="px-1.5 py-0.5 rounded-[2px] bg-emerald-950/60 text-emerald-300 border border-emerald-800/80 text-[10px] font-bold">
-                  {evidenceStats.coveragePct}% CORROBORATED
-                </span>
+                <span className="text-xs font-bold text-ink-2">corroborated</span>
               </div>
-              <h3 className="text-sm font-bold text-white uppercase tracking-tight">
-                Chain of Custody Proof
-              </h3>
-              <p className="text-[11px] text-slate-400 font-sans leading-relaxed">
+              <h2 className="text-base font-black text-ink">
+                Chain of custody proof
+              </h2>
+              <p className="text-xs text-ink-2 leading-relaxed">
                 {evidenceStats.verified} exhibits cryptographically validated via SHA-256 pre-hashes against PostgreSQL decisions.
               </p>
             </div>
 
-            <div className="pt-3 border-t border-[#1E2638] flex items-center justify-between text-xs">
-              <span className="text-[11px] font-mono text-slate-400">
-                Vault Exhibits: <strong className="text-emerald-400 font-bold">{evidenceStats.total} Artifacts</strong>
+            <div className="pt-3 border-t border-rule flex items-center justify-between gap-2 text-xs">
+              <span className="text-muted num">
+                Vault exhibits: <strong className="text-accent-2 font-bold">{evidenceStats.total} artifacts</strong>
               </span>
               <a
                 href="/evidence"
-                className="text-amber-400 hover:text-amber-300 font-bold text-[11px] underline"
+                className="text-accent-2 hover:text-accent font-bold underline decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus"
               >
-                [ VIEW EXHIBITS ]
+                View exhibits
               </a>
             </div>
           </div>
 
           {/* Vector 3: Axiomatic Assumption Longevity */}
-          <div className="p-4 rounded-[2px] bg-[#12161F] border border-amber-900/60 space-y-3 flex flex-col justify-between">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">
-                  [ VECTOR 03 // AXIOMATIC DRIFT ]
+          <div className="p-4 sm:p-5 flex flex-col justify-between gap-4 border-t-4 border-t-accent">
+            <div className="space-y-2">
+              <div className="flex items-baseline gap-2.5">
+                <span className="arcade-figure text-[40px] sm:text-[44px] text-accent">
+                  {activeAssumptionsCount}
                 </span>
-                <span className="px-1.5 py-0.5 rounded-[2px] bg-amber-950/60 text-amber-300 border border-amber-800/80 text-[10px] font-bold">
-                  {activeAssumptionsCount} ACTIVE AXIOMS
-                </span>
+                <span className="text-xs font-bold text-ink-2">active axioms</span>
               </div>
-              <h3 className="text-sm font-bold text-white uppercase tracking-tight">
-                Axiomatic Assumption Watch
-              </h3>
-              <p className="text-[11px] text-slate-400 font-sans leading-relaxed">
+              <h2 className="text-base font-black text-ink">
+                Axiomatic assumption watch
+              </h2>
+              <p className="text-xs text-ink-2 leading-relaxed">
                 Hypotheses awaiting empirical production telemetry validation before permanent consensus endorsement.
               </p>
             </div>
 
-            <div className="pt-3 border-t border-[#1E2638] flex items-center justify-between text-xs">
-              <span className="text-[11px] font-mono text-slate-400">
-                Aging Threshold: <strong className="text-amber-400 font-bold">5 Items &gt;60d</strong>
+            <div className="pt-3 border-t border-rule flex items-center justify-between gap-2 text-xs">
+              <span className="text-muted num">
+                Aging: <strong className="text-accent font-bold">5 items &gt;60d</strong>
               </span>
               <a
                 href="/decisions"
-                className="text-amber-400 hover:text-amber-300 font-bold text-[11px] underline"
+                className="text-accent-2 hover:text-accent font-bold underline decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus"
               >
-                [ AUDIT AXIOMS ]
+                Audit axioms
               </a>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* Main Forensic Case Board Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Column (7 Cols on lg): Chronological Docket Stream & Causal Velocity */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-7 space-y-5 min-w-0">
             <RecentDecisionsTable />
             <DecisionActivityTimeline />
           </div>
 
           {/* Right Column (5 Cols on lg): Contradiction Radar, Status Spectrum & Council Stream */}
-          <div className="lg:col-span-5 space-y-4">
+          <div className="lg:col-span-5 space-y-5 min-w-0">
             <RiskOverviewCard />
             <StatusDistributionChart />
             <CouncilActivityFeed />

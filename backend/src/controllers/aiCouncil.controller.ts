@@ -1,10 +1,23 @@
 import { Request, Response, NextFunction } from 'express';
 import { aiAgentRunRepository } from '../repositories/mongo/aiAgentRun.repository';
-import councilOrchestrator from '../services/gemini/orchestrator.service';
+import councilOrchestrator, { isProductionRuntime } from '../services/gemini/orchestrator.service';
+import { MockModeForbiddenError } from '../services/gemini/geminiErrors';
 import { CouncilSseEvent } from '../services/gemini/geminiTypes';
 import { realtimeService } from '../realtime/realtime.service';
 import { REALTIME_EVENT_TYPES } from '../realtime/realtime.types';
 import { config, isStagingMongoDeferred } from '../config/env';
+
+export function isMockQueryAttempt(mockParam: unknown): boolean {
+  if (mockParam === true) return true;
+  if (typeof mockParam === 'string') {
+    const normalized = mockParam.trim().toLowerCase();
+    return normalized === 'true' || normalized === '1';
+  }
+  if (Array.isArray(mockParam)) {
+    return mockParam.some((v) => isMockQueryAttempt(v));
+  }
+  return false;
+}
 
 export class AiCouncilController {
   /**
@@ -19,7 +32,13 @@ export class AiCouncilController {
       const userRole = req.project?.memberRole || user.globalRole || 'Contributor';
 
       const wantsSse = req.headers.accept?.includes('text/event-stream') || req.query.stream === 'true';
-      const forceMock = req.query.mock === 'true';
+      const rawMockParam = req.query.mock;
+      const forceMock = rawMockParam === 'true';
+
+      if (isMockQueryAttempt(rawMockParam) && isProductionRuntime()) {
+        next(new MockModeForbiddenError());
+        return;
+      }
 
       if (wantsSse) {
         // SSE Setup

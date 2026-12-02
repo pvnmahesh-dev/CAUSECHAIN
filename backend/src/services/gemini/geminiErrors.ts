@@ -60,3 +60,14 @@ export class GeminiContentFilterError extends GeminiError {
     this.safetyRatings = safetyRatings;
   }
 }
+
+export class MockModeForbiddenError extends GeminiError {
+  public readonly statusCode = 403;
+
+  constructor(
+    message = 'Mock AI Council deliberation mode is forbidden in production environments.'
+  ) {
+    super(message, 'MOCK_MODE_FORBIDDEN_IN_PRODUCTION', false);
+    this.name = 'MockModeForbiddenError';
+  }
+}

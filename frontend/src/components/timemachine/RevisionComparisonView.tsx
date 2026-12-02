@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { DEMO_REVISIONS } from '@/data/mockData';
 import { DecisionRevision } from '@/types';
-import { History } from 'lucide-react';
+import { History, ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
 import { fetchProjects, fetchDecisionsByProject, fetchDecisionRevisions } from '@/services/api';
 
 export const RevisionComparisonView: React.FC = () => {
@@ -37,185 +38,264 @@ export const RevisionComparisonView: React.FC = () => {
     };
   }, []);
 
-  const selectedRev = revisions.find((r) => r.id === selectedRevId) || revisions[0];
-  const previousRevIndex = revisions.findIndex((r) => r.id === selectedRevId) + 1;
+  const selectedIndex = Math.max(
+    0,
+    revisions.findIndex((r) => r.id === selectedRevId)
+  );
+  const selectedRev = revisions[selectedIndex] || revisions[0];
+  const previousRevIndex = selectedIndex + 1;
   const previousRev =
     previousRevIndex < revisions.length ? revisions[previousRevIndex] : null;
+  const newerRev = selectedIndex > 0 ? revisions[selectedIndex - 1] : null;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 font-mono text-xs items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 font-body text-xs items-start">
       {/* Left Column: Stratigraphic Core Sample Timeline (4 Cols on lg) */}
-      <div className="lg:col-span-4 p-3.5 rounded-[4px] border border-[#262F3E] bg-[#131720] space-y-3">
-        <div className="flex items-center justify-between pb-2 border-b border-[#262F3E]">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
-            <History className="h-4 w-4 text-amber-400" />
-            <span>Stratigraphic Core (DEC-104)</span>
+      <section
+        aria-label="Stratigraphic revision timeline"
+        className="lg:col-span-4 arcade-well overflow-hidden min-w-0"
+      >
+        <div className="arcade-crt-grille px-4 py-3 border-b-2 border-rule bg-paper-3 flex items-center justify-between gap-2">
+          <div className="relative z-10 flex items-center gap-2 font-black text-sm text-ink min-w-0">
+            <History className="h-4 w-4 text-accent shrink-0" aria-hidden="true" />
+            <span className="truncate">Stratigraphic core (DEC-104)</span>
           </div>
-          <span className="text-[10px] text-slate-400 font-bold">
-            {revisions.length} Strata Layers
+          <span className="relative z-10 text-xs text-accent-2 font-bold num shrink-0">
+            {revisions.length} layers
           </span>
         </div>
 
-        {isLiveSource && (
-          <div className="p-1.5 rounded-[2px] bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 text-[10px]">
-            &bull; Live PostgreSQL audit revisions
-          </div>
-        )}
+        <div className="p-3.5 space-y-3">
+          {isLiveSource && (
+            <div
+              role="status"
+              className="px-2.5 py-1.5 rounded-none bg-paper border-2 border-accent-2 text-accent-2 text-xs font-bold flex items-center gap-2"
+            >
+              <span aria-hidden="true" className="h-2 w-2 rounded-none bg-accent-2 shrink-0" />
+              <span>Live PostgreSQL audit revisions</span>
+            </div>
+          )}
 
-        {/* Stratigraphic Vertical Sedimentary Drill */}
-        <div className="space-y-2 relative before:absolute before:inset-0 before:left-3.5 before:w-0.5 before:bg-[#262F3E]">
-          {revisions.map((rev, idx) => {
-            const isSelected = rev.id === selectedRevId;
-            return (
-              <div
-                key={rev.id}
-                onClick={() => setSelectedRevId(rev.id)}
-                className={`relative pl-8 pr-3 py-2.5 rounded-[3px] border cursor-pointer transition-colors ${
-                  isSelected
-                    ? 'border-amber-400 bg-[#181F2B] shadow-sm'
-                    : 'border-[#262F3E] bg-[#161B26] hover:border-[#3E4C63]'
-                }`}
-              >
-                {/* Stratum node indicator */}
-                <div
-                  className={`absolute left-2 top-3 h-3.5 w-3.5 rounded-[2px] flex items-center justify-center font-bold text-[8px] z-10 ${
+          {/* Stratigraphic Vertical Sedimentary Drill */}
+          <div className="space-y-2 relative before:absolute before:inset-y-2 before:left-3.5 before:w-[2px] before:bg-rule">
+            {revisions.map((rev, idx) => {
+              const isSelected = rev.id === selectedRev.id;
+              return (
+                <button
+                  key={rev.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedRevId(rev.id)}
+                  className={`arcade-motion-card relative w-full text-left pl-9 pr-3 py-3 rounded-card border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                     isSelected
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'bg-slate-800 text-slate-400 border border-[#2B3547]'
+                      ? 'border-ink bg-accent text-accent-ink shadow-[4px_4px_0_var(--color-accent-2)]'
+                      : 'border-rule bg-paper text-ink hover:border-accent-2 hover:bg-paper-3'
                   }`}
                 >
-                  {revisions.length - idx}
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-amber-400 text-xs">
-                    Layer {rev.version}
+                  {/* Stratum layer marker */}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute left-1.5 top-3.5 h-4 w-4 rounded-none flex items-center justify-center font-bold text-xs z-10 border num ${isSelected
+                      ? 'bg-paper text-accent-2 border-ink'
+                      : 'bg-paper-2 text-ink-2 border-rule'
+                      }`}
+                  >
+                    {revisions.length - idx}
                   </span>
-                  <span className="text-[10px] text-slate-400">
-                    {rev.timestamp.split(' ')[0]}
-                  </span>
-                </div>
 
-                <p className="text-[11px] text-slate-200 mt-0.5 line-clamp-1">
-                  {rev.changeSummary}
-                </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`font-bold text-xs num ${isSelected ? 'text-accent-ink' : 'text-accent'
+                        }`}
+                    >
+                      Layer {rev.version}
+                    </span>
+                    <span
+                      className={`text-xs num ${isSelected ? 'text-accent-ink/85 font-bold' : 'text-muted'
+                        }`}
+                    >
+                      {rev.timestamp.split(' ')[0]}
+                    </span>
+                  </div>
 
-                <div className="text-[10px] text-slate-400 mt-1">
-                  Author: <span className="text-slate-300 font-semibold">{rev.author.name}</span>
-                </div>
-              </div>
-            );
-          })}
+                  <p
+                    className={`text-xs mt-1 line-clamp-2 leading-relaxed ${isSelected ? 'text-accent-ink font-bold' : 'text-ink-2'
+                      }`}
+                  >
+                    {rev.changeSummary}
+                  </p>
+
+                  <div
+                    className={`text-xs mt-1.5 ${isSelected ? 'text-accent-ink/85' : 'text-muted'
+                      }`}
+                  >
+                    Author:{' '}
+                    <span className={isSelected ? 'font-bold text-accent-ink' : 'font-bold text-ink'}>
+                      {rev.author.name}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Right Column: Comparative Specimen Desk & Field-by-Field Diff (8 Cols on lg) */}
-      <div className="lg:col-span-8 space-y-4">
-        {/* Comparison Header */}
-        <div className="p-4 rounded-[4px] border border-[#262F3E] bg-[#131720] space-y-2.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-[#262F3E] gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-amber-400 bg-amber-950/40 px-2 py-0.5 rounded-[2px] border border-amber-800/60">
+      <div key={selectedRev.id} className="arcade-tab-panel lg:col-span-8 space-y-5 min-w-0">
+        {/* Comparison Header & Stratum Navigation */}
+        <section
+          aria-label="Selected historical stratum summary"
+          className="arcade-well overflow-hidden"
+        >
+          <div className="arcade-crt-grille px-4 py-3.5 border-b-2 border-rule bg-paper-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="relative z-10 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-mono font-bold text-accent-ink bg-accent px-2 py-0.5 rounded-none border border-ink num">
                 Layer {selectedRev.version}
               </span>
-              <span className="text-slate-500">comparing with</span>
-              <span className="text-xs font-bold text-slate-400 bg-[#161B26] px-2 py-0.5 rounded-[2px] border border-[#262F3E]">
-                {previousRev ? `Layer ${previousRev.version}` : 'Origin Stratum'}
+              <span className="text-ink-2 font-bold">comparing with</span>
+              <span className="text-xs font-mono font-bold text-ink bg-paper px-2 py-0.5 rounded-none border border-rule num">
+                {previousRev ? `Layer ${previousRev.version}` : 'Origin stratum'}
               </span>
             </div>
 
-            <div className="text-[10px] text-slate-400">
-              AUDIT SIGNATURE: {selectedRev.author.name.toUpperCase()} ({selectedRev.author.role.toUpperCase()})
+            {/* Chronological Stepper Controls */}
+            <div className="relative z-10 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!previousRev}
+                onClick={() => previousRev && setSelectedRevId(previousRev.id)}
+                className="arcade-motion-icon-btn inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-none border-2 border-rule bg-paper text-ink text-xs font-bold hover:border-accent-2 disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-focus"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Older</span>
+              </button>
+              <button
+                type="button"
+                disabled={!newerRev}
+                onClick={() => newerRev && setSelectedRevId(newerRev.id)}
+                className="arcade-motion-icon-btn inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-none border-2 border-rule bg-paper text-ink text-xs font-bold hover:border-accent-2 disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-focus"
+              >
+                <span>Newer</span>
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+              <Link
+                href={`/decisions?selected=${selectedRev.decisionId}`}
+                className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 text-xs font-bold text-accent-2 hover:text-accent underline decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus"
+              >
+                <span>Open docket record</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
             </div>
           </div>
 
-          <div>
-            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">
-              Recorded Stratum Modification Summary
-            </span>
-            <p className="text-xs text-slate-200 bg-[#161B26] p-2.5 rounded-[2px] border border-[#262F3E] leading-relaxed">
-              {selectedRev.changeSummary}
-            </p>
-          </div>
-        </div>
+          <div className="p-4 space-y-3 bg-paper-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+              <span>
+                <strong className="text-ink">Audit signature:</strong> {selectedRev.author.name} ({selectedRev.author.role})
+              </span>
+              <span className="num">Committed {selectedRev.timestamp}</span>
+            </div>
 
-        {/* Field-by-Field Modification Diff */}
-        <div className="p-4 rounded-[4px] border border-[#262F3E] bg-[#131720] space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-[#262F3E]">
-            <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider">
-              Field-by-Field Delta Matrix
-            </span>
-            <span className="text-[10px] text-slate-400">
-              {selectedRev.changes.length} Modifications Logged
+            <div className="pt-2 border-t border-rule">
+              <h2 className="text-xs font-mono font-bold text-ink-2 mb-1.5 max-w-none">
+                Recorded stratum modification summary
+              </h2>
+              <p className="text-sm text-ink bg-paper p-3.5 border-l-2 border-accent leading-relaxed max-w-none">
+                {selectedRev.changeSummary}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Field-by-Field Two-Player Modification Diff */}
+        <section
+          aria-label="Field-by-field delta matrix"
+          className="arcade-well overflow-hidden"
+        >
+          <div className="px-4 py-3 border-b-2 border-rule bg-paper-3 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-black text-ink">
+              Field-by-field delta matrix
+            </h2>
+            <span className="text-xs font-bold text-accent-2 num">
+              {selectedRev.changes.length} modifications logged
             </span>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="p-4 space-y-4">
             {selectedRev.changes.map((ch, idx) => (
               <div
                 key={idx}
-                className="p-3 rounded-[3px] bg-[#161B26] border border-[#262F3E] space-y-2"
+                className="border-2 border-rule bg-paper overflow-hidden"
               >
-                <span className="font-bold text-amber-400 uppercase text-[11px]">
-                  Property: {ch.field}
-                </span>
+                <div className="px-3.5 py-2 bg-paper-3 border-b border-rule flex items-center justify-between">
+                  <span className="font-bold text-accent text-xs capitalize">
+                    Property: {ch.field}
+                  </span>
+                </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-                  {/* Previous State */}
-                  <div className="p-2 rounded-[2px] bg-rose-950/20 border border-rose-900/50 text-slate-300">
-                    <span className="text-rose-400 text-[10px] font-bold block mb-0.5">
-                      - Former State ({previousRev?.version || 'Initial'}):
+                <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-rule text-xs">
+                  {/* Previous State (CRT Red) */}
+                  <div className="p-3.5 border-t-4 border-t-crt-r space-y-1.5">
+                    <span className="text-crt-r text-xs font-bold block">
+                      Former state ({previousRev?.version || 'Initial'})
                     </span>
-                    <p className="text-rose-200/90 leading-relaxed">{ch.oldValue}</p>
+                    <p className="text-ink-2 leading-relaxed">{ch.oldValue}</p>
                   </div>
 
-                  {/* Updated State */}
-                  <div className="p-2 rounded-[2px] bg-emerald-950/20 border border-emerald-900/50 text-slate-200">
-                    <span className="text-emerald-400 text-[10px] font-bold block mb-0.5">
-                      + Stratum State ({selectedRev.version}):
+                  {/* Updated State (Acid) */}
+                  <div className="p-3.5 border-t-4 border-t-accent-2 space-y-1.5">
+                    <span className="text-accent-2 text-xs font-bold block">
+                      Stratum state ({selectedRev.version})
                     </span>
-                    <p className="text-emerald-200/90 leading-relaxed">{ch.newValue}</p>
+                    <p className="text-ink leading-relaxed font-bold">{ch.newValue}</p>
                   </div>
                 </div>
               </div>
             ))}
+
+            {/* Rationale Evolution Diff */}
+            {selectedRev.reasoningDiff && (
+              <div className="pt-4 border-t-2 border-rule space-y-3">
+                <h3 className="text-xs font-bold text-ink">
+                  Rationale evolution (natural language delta)
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {selectedRev.reasoningDiff.added.length > 0 && (
+                    <div className="p-3.5 bg-paper border-2 border-rule border-t-4 border-t-accent-2 space-y-2">
+                      <span className="text-accent-2 text-xs font-bold block">
+                        Newly established reasoning
+                      </span>
+                      <ul className="divide-y divide-rule text-xs text-ink">
+                        {selectedRev.reasoningDiff.added.map((line, lIdx) => (
+                          <li key={lIdx} className="py-1.5 leading-relaxed">
+                            + {line}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {selectedRev.reasoningDiff.removed.length > 0 && (
+                    <div className="p-3.5 bg-paper border-2 border-rule border-t-4 border-t-crt-r space-y-2">
+                      <span className="text-crt-r text-xs font-bold block">
+                        Deprecated / invalidated rationale
+                      </span>
+                      <ul className="divide-y divide-rule text-xs text-ink-2">
+                        {selectedRev.reasoningDiff.removed.map((line, lIdx) => (
+                          <li key={lIdx} className="py-1.5 leading-relaxed">
+                            - {line}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
-
-          {/* Rationale Evolution Diff */}
-          {selectedRev.reasoningDiff && (
-            <div className="pt-2 border-t border-[#262F3E] space-y-2">
-              <span className="text-[11px] uppercase font-bold text-slate-400 tracking-wider block">
-                Rationale Evolution (Natural Language Delta)
-              </span>
-
-              {selectedRev.reasoningDiff.added.length > 0 && (
-                <div className="p-2.5 rounded-[2px] bg-emerald-950/20 border border-emerald-900/50 space-y-1">
-                  <span className="text-emerald-400 text-[10px] font-bold block">
-                    + Newly Established Reasoning:
-                  </span>
-                  {selectedRev.reasoningDiff.added.map((line, lIdx) => (
-                    <p key={lIdx} className="text-[11px] text-emerald-200/90">
-                      &bull; {line}
-                    </p>
-                  ))}
-                </div>
-              )}
-
-              {selectedRev.reasoningDiff.removed.length > 0 && (
-                <div className="p-2.5 rounded-[2px] bg-rose-950/20 border border-rose-900/50 space-y-1">
-                  <span className="text-rose-400 text-[10px] font-bold block">
-                    - Deprecated / Invalidated Rationale:
-                  </span>
-                  {selectedRev.reasoningDiff.removed.map((line, lIdx) => (
-                    <p key={lIdx} className="text-[11px] text-rose-200/90">
-                      &bull; {line}
-                    </p>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        </section>
       </div>
     </div>
   );
