@@ -2,7 +2,7 @@
 
 **Repository:** `pvnmahesh-dev/CAUSECHAIN` (`https://github.com/pvnmahesh-dev/CAUSECHAIN`)  
 **Verified Default Branch:** `master`  
-**Latest `master` Commit:** `2504ec8` (`2504ec80a776b425f7f2df9078c2a285100c35bd`)  
+**Latest `master` Commit (Prior to PR #5 Merge):** `17872d4` (`17872d4eb7dd8b626b99083d608f88208cbfebea`)  
 **Development Model:** Solo-Developer Feature/Bug-Fix Branching + Pull Requests + Honest Self-Review + Automated GitHub Actions CI + Non-Destructive Normal Merge Commits
 
 ---
@@ -25,13 +25,15 @@ Audited prior to creating workflow infrastructure (`Stage 1`):
 | **#1** | `chore(git): establish CI workflow, PR template, and Git workflow guide` | `chore/git-workflow-and-ci` → `master` | `1028305` | — | `3484831` (`348483133390f686ecefee07890e6a4fcb8b8efd`) | **MERGED** (`2026-12-14T06:50:12Z`) | PR #1 Comment `#issuecomment-7690111562` |
 | **#2** | `feat(decisions): add governed status transition endpoint` | `feature/decision-status-workflow` → `master` | `fd8be31` | `c64de5b` (Merge `master` for CI activation) | `6c85d16` (`6c85d162ead60d4f8d1c10db0353546c0d4da4b5`) | **MERGED** (`2026-12-14T06:52:35Z`) | PR #2 Comment `#issuecomment-7690112133` |
 | **#3** | `fix(projects): validate status filter and ownership transfer UUIDs` | `fix/project-validation-hardening` → `master` | `280a6a4`, `83e2dbe` (self-review script cleanup) | `689428b` (Merge `master` + `backend/package.json` conflict resolution) | `2504ec8` (`2504ec80a776b425f7f2df9078c2a285100c35bd`) | **MERGED** (`2026-12-14T06:54:54Z`) | PR #3 Comments `#issuecomment-7690112780` & conflict comment |
-| **#4** | `chore(integration): unify Hallmark Arcade UI redesign and AI Council mock isolation into master` | `integration/unify-arcade-ui` → `master` | `508eaa4` | — | *None (unmerged)* | **OPEN** (Held pending explicit integration authorization) | PR #4 Comment `#issuecomment-7690192404` |
+| **#4** | `chore(integration): unify Hallmark Arcade UI redesign and AI Council mock isolation into master` | `integration/unify-arcade-ui` → `master` | `508eaa4`, `1cb9dbd` (`test:ai-council-mock` + CI) | `a5107b0` (Merge `master` `2504ec8`) | `17872d4` (`17872d4eb7dd8b626b99083d608f88208cbfebea`) | **MERGED** (`2026-12-14T07:07:49Z`) | PR #4 Comments `#issuecomment-7690192404` & `#issuecomment-7690521953` |
+| **#5** | `docs(git): add viva evidence ledger and preparation guide` | `docs/git-viva-evidence` → `master` | `b1b3e2c` + this update | Sync `master` (`17872d4`) | *Pending PR #5 merge* | **OPEN (CI Green, Ready to Merge)** | PR #5 Comment `#issuecomment-7690437458` |
 
 **Direct Pull Request Links:**
 - **PR #1:** https://github.com/pvnmahesh-dev/CAUSECHAIN/pull/1
 - **PR #2:** https://github.com/pvnmahesh-dev/CAUSECHAIN/pull/2
 - **PR #3:** https://github.com/pvnmahesh-dev/CAUSECHAIN/pull/3
-- **PR #4 (Unmerged Integration Prep):** https://github.com/pvnmahesh-dev/CAUSECHAIN/pull/4
+- **PR #4:** https://github.com/pvnmahesh-dev/CAUSECHAIN/pull/4
+- **PR #5:** https://github.com/pvnmahesh-dev/CAUSECHAIN/pull/5
 
 ---
 
@@ -44,6 +46,9 @@ Audited prior to creating workflow infrastructure (`Stage 1`):
 | PR #2 (`feature/decision-status-workflow`) | `49230386237` | **PASS** (`36s`, includes `test:decision-status`) | **PASS** (`49s`) | https://github.com/pvnmahesh-dev/CAUSECHAIN/actions/runs/49230386237 |
 | PR #3 (`fix/project-validation-hardening`) | `49230684475` | **PASS** (`test:decision-status` + `test:project-validation`) | **PASS** | https://github.com/pvnmahesh-dev/CAUSECHAIN/actions/runs/49230684475 |
 | Push to `master` (Merge #3 `2504ec8`) | `49230833827` | **PASS** (`45s`, both new suites + all security/contract suites) | **PASS** (`39s`) | https://github.com/pvnmahesh-dev/CAUSECHAIN/actions/runs/49230833827 |
+| PR #4 (`integration/unify-arcade-ui`, `1cb9dbd`) | `49231997578` | **PASS** (`37s`, includes `test:ai-council-mock`, `test:decision-status`, `test:project-validation`) | **PASS** (`43s`) | https://github.com/pvnmahesh-dev/CAUSECHAIN/actions/runs/49231997578 |
+| Push to `master` (Merge #4 `17872d4`) | `49232618007` | **PASS** (`43s`, unified backend + `test:ai-council-mock`) | **PASS** (`43s`, Arcade UI 18 routes) | https://github.com/pvnmahesh-dev/CAUSECHAIN/actions/runs/49232618007 |
+| PR #5 (`docs/git-viva-evidence`, `b1b3e2c`) | `49231498386` | **PASS** (`41s`) | **PASS** (`40s`) | https://github.com/pvnmahesh-dev/CAUSECHAIN/actions/runs/49231498386 |
 
 ---
 
@@ -92,12 +97,13 @@ After PR #2 (`feature/decision-status-workflow`) merged into `master` (`6c85d16`
 ## 6. Preserved Branches & Audit Commands Used
 
 All evidence branches remain intact locally and on `origin` (no `--delete-branch` used on any PR merge):
-- `master` (`2504ec8`) — integrated baseline
+- `master` (`17872d4` prior to PR #5 merge) — unified backend + Hallmark Arcade UI baseline
 - `chore/git-workflow-and-ci` (`1028305`)
 - `feature/decision-status-workflow` (`c64de5b` / `fd8be31`)
 - `fix/project-validation-hardening` (`689428b` / `83e2dbe` / `280a6a4`)
-- `ui/arcade-redesign` (`c0544e5` / `62cb4b4`) — preserved unmerged pending Stage 7 review
-- `integration/unify-arcade-ui` (`508eaa4`) — open unmerged PR #4 created earlier; noted as requiring sync with post-PR #3 `master` (`2504ec8`) if/when authorized
+- `ui/arcade-redesign` (`c0544e5` / `62cb4b4`) — preserved intact as historical development evidence
+- `integration/unify-arcade-ui` (`1cb9dbd`) — integrated into `master` via PR #4 (`17872d4`)
+- `docs/git-viva-evidence` — open PR #5 targeting `master`
 
 **Key Git & GitHub CLI Commands Executed:**
 - `git status`, `git branch -a`, `git log --oneline --decorate --graph`, `git symbolic-ref HEAD`
@@ -109,8 +115,7 @@ All evidence branches remain intact locally and on `origin` (no `--delete-branch
 
 ## 7. Scope Transparency: Completed vs Pending / Environment-Dependent Evidence
 
-- **Completed & Verified:** Real branches, real Pull Requests (#1, #2, #3 merged cleanly via normal merge commits; #4 open unmerged), real solo-developer self-review comments, real `backend/package.json` conflict resolution, real GitHub Actions CI passes across PRs and `master` pushes, and local unit/Express validation suites (`12/12` + `7/7` + security suites + frontend lint/typecheck).
+- **Completed & Verified:** Real branches, real Pull Requests (#1, #2, #3, #4 merged cleanly via normal merge commits; #5 open & CI-verified ready to merge), real solo-developer self-review comments, real `backend/package.json` conflict resolution, real GitHub Actions CI passes across all PRs and `master` merges, and local verification (`test:decision-status` `12/12`, `test:project-validation` `7/7`, `test:ai-council-mock` `9/9`, security suites, and full frontend lint/TSC/auth/api-url/production build).
 - **Honest Limitations / Pending:**
   1. Solo-developer workflow uses transparent self-review PR comments instead of external teammate approvals (zero fabricated reviewers).
-  2. Live PostgreSQL/MongoDB/Gemini E2E suites (`npm run test:db`, `test:ai-council`) did not execute during this session because local Docker PostgreSQL was stopped; feature and bug-fix tests exercised `DecisionController` and `ProjectController` over HTTP with deterministic repository stubs while preserving live `DecisionRepository` / `ProjectRepository` production paths.
-  3. `ui/arcade-redesign` remains unmerged on `master` (analyzed separately in Stage 7).
+  2. Live PostgreSQL/MongoDB/Gemini E2E suites (`npm run test:db`, `test:ai-council`, `test:oauth`, `test:realtime`, `test:evidence`) did not execute during this session because local Docker PostgreSQL was stopped; feature and bug-fix tests exercised `DecisionController` and `ProjectController` over HTTP with deterministic repository stubs while preserving live `DecisionRepository` / `ProjectRepository` production paths.
