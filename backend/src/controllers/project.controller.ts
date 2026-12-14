@@ -1,7 +1,15 @@
 import { Request, Response, NextFunction } from 'express';
-import { projectRepository } from '../repositories/project.repository';
+import { ProjectStatus } from '../lib/prisma';
+import { ProjectRepository, projectRepository as defaultProjectRepo } from '../repositories/project.repository';
+import { isValidUuid } from '../middleware/validateParams';
+import { InvalidParameterError, MalformedUuidError } from '../errors/validation.errors';
 
 export class ProjectController {
+  private repo: ProjectRepository;
+
+  constructor(repo: ProjectRepository = defaultProjectRepo) {
+    this.repo = repo;
+  }
   /**
    * GET /api/projects
    * Returns list of projects accessible to the authenticated caller (owned, member, or admin).
@@ -46,11 +54,23 @@ export class ProjectController {
       const skip = (pageNum - 1) * limitNum;
       const isGlobalAdmin = req.user.globalRole === 'ADMIN';
 
-      const { projects, total } = await projectRepository.findManyForUser(
+      let normalizedStatus: ProjectStatus | undefined;
+      if (status !== undefined && String(status).trim() !== '') {
+        const upperStatus = String(status).trim().toUpperCase().replace(/-/g, '_');
+        if (!Object.values(ProjectStatus).includes(upperStatus as ProjectStatus)) {
+          throw new InvalidParameterError(
+            'status',
+            `Invalid project status '${status}'. Allowed values: ${Object.values(ProjectStatus).join(', ')}`
+          );
+        }
+        normalizedStatus = upperStatus as ProjectStatus;
+      }
+
+      const { projects, total } = await this.repo.findManyForUser(
         req.user.id,
         isGlobalAdmin,
         {
-          status: status as any,
+          status: normalizedStatus,
           category: typeof category === 'string' ? category : undefined,
           search: typeof search === 'string' ? search : undefined,
           skip,
@@ -143,7 +163,7 @@ export class ProjectController {
       if (!generatedSlug) generatedSlug = 'workspace';
       generatedSlug = `${generatedSlug}-${Math.random().toString(36).substring(2, 7)}`;
 
-      const newProject = await projectRepository.create({
+      const newProject = await this.repo.create({
         slug: generatedSlug,
         name: trimmedName,
         description: finalDescription,
@@ -152,7 +172,7 @@ export class ProjectController {
       });
 
       // Add owner as Supervisor member
-      await projectRepository.addMember(newProject.id, req.user.id, 'Supervisor');
+      await this.repo.addMember(newProject.id, req.user.id, 'Supervisor');
 
       res.status(201).json({
         status: 'success',
@@ -187,7 +207,7 @@ export class ProjectController {
       const currentUserId = req.user!.id;
       const isGlobalAdmin = req.user!.globalRole === 'ADMIN';
 
-      if (!newOwnerId || typeof newOwnerId !== 'string') {
+      if (!newOwnerId || typeof newOwnerId !== 'string' || newOwnerId.trim() === '') {
         res.status(400).json({
           status: 'error',
           statusCode: 400,
@@ -197,10 +217,18 @@ export class ProjectController {
         return;
       }
 
-      const updatedProject = await projectRepository.transferOwnershipSafe(
+      const trimmedNewOwnerId = newOwnerId.trim();
+      if (!isValidUuid(trimmedNewOwnerId)) {
+        throw new MalformedUuidError(
+          'newOwnerId',
+          "Parameter 'newOwnerId' must be a valid UUID."
+        );
+      }
+
+      const updatedProject = await this.repo.transferOwnershipSafe(
         projectId,
         currentUserId,
-        newOwnerId,
+        trimmedNewOwnerId,
         isGlobalAdmin
       );
 
