@@ -71,37 +71,38 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const breadcrumbs = getBreadcrumbs();
 
   return (
-    <header className="sticky top-0 z-20 h-16 bg-[#080B16]/90 backdrop-blur-md border-b border-[#273249] flex items-center justify-between px-4 sm:px-6">
+    <header className="arcade-crt-grille sticky top-0 z-[var(--z-sticky)] h-16 bg-paper-2 border-b-2 border-rule flex items-center justify-between px-4 sm:px-6 font-body">
       {/* Left section: mobile hamburger & breadcrumbs */}
-      <div className="flex items-center gap-3">
+      <div className="relative z-10 flex items-center gap-3 min-w-0">
         <button
+          type="button"
           onClick={onOpenMobileSidebar}
-          className="p-2 -ml-2 text-slate-400 hover:text-white rounded-lg lg:hidden"
+          className="arcade-motion-icon-btn min-h-[44px] min-w-[44px] flex items-center justify-center -ml-2 text-ink-2 hover:text-ink rounded-none border-2 border-transparent hover:border-rule lg:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           aria-label="Open mobile navigation"
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-5 w-5" aria-hidden="true" />
         </button>
 
         {/* Breadcrumb Navigation */}
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-body min-w-0">
           <Link
             href="/dashboard"
-            className="text-slate-400 hover:text-slate-200 transition-colors font-medium hidden sm:inline"
+            className="text-ink-2 hover:text-accent-2 transition-colors duration-[var(--dur-micro)] font-bold hidden sm:inline focus-visible:outline-2 focus-visible:outline-focus"
           >
             CAUSECHAIN
           </Link>
-          <span className="text-slate-600 hidden sm:inline">/</span>
+          <span className="text-muted hidden sm:inline" aria-hidden="true">/</span>
           {breadcrumbs.map((crumb, idx) => {
             const isLast = idx === breadcrumbs.length - 1;
             return (
               <React.Fragment key={crumb.href}>
-                {idx > 0 && <span className="text-slate-600">/</span>}
+                {idx > 0 && <span className="text-muted" aria-hidden="true">/</span>}
                 {isLast ? (
-                  <span className="text-cyan-400 font-semibold tracking-tight">{crumb.label}</span>
+                  <span className="text-accent font-bold truncate">{crumb.label}</span>
                 ) : (
                   <Link
                     href={crumb.href}
-                    className="text-slate-400 hover:text-slate-200 transition-colors"
+                    className="text-ink-2 hover:text-accent-2 transition-colors duration-[var(--dur-micro)] font-bold truncate focus-visible:outline-2 focus-visible:outline-focus"
                   >
                     {crumb.label}
                   </Link>
@@ -113,17 +114,19 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       </div>
 
       {/* Center / Right section */}
-      <div className="flex items-center gap-3 sm:gap-4">
+      <div className="relative z-10 flex items-center gap-3 sm:gap-4 shrink-0">
         {/* Global Search trigger */}
         <button
+          type="button"
           onClick={onOpenSearch}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#11182A] hover:bg-[#172036] border border-[#273249] text-slate-400 hover:text-slate-200 text-xs transition-all w-36 sm:w-64 justify-between"
+          aria-label="Search decisions and evidence"
+          className="arcade-motion-icon-btn flex items-center gap-2 px-2.5 sm:px-3 py-1.5 min-h-[36px] whitespace-nowrap rounded-none bg-paper hover:bg-paper-3 border-2 border-muted hover:border-accent-2 text-ink-2 hover:text-ink text-xs w-auto sm:w-56 md:w-64 justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-          <span className="flex items-center gap-2 truncate">
-            <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-            <span className="truncate">Search decisions, evidence...</span>
+          <span className="flex items-center gap-2 min-w-0">
+            <Search className="h-3.5 w-3.5 text-accent shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline truncate">Search decisions, evidence…</span>
           </span>
-          <kbd className="hidden sm:inline-block font-mono text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700">
+          <kbd className="hidden md:inline-block font-mono text-xs bg-paper-3 text-ink-2 px-1.5 py-0.5 rounded-none border border-rule">
             Ctrl+K
           </kbd>
         </button>
@@ -137,20 +140,20 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         {/* Real-time Activity Notifications */}
         <div className="relative">
           <button
+            type="button"
             onClick={() => {
               setNotificationsOpen(!notificationsOpen);
               setUserDropdownOpen(false);
             }}
-            className="p-2 rounded-xl bg-[#11182A] hover:bg-[#172036] border border-[#273249] text-slate-400 hover:text-white transition-colors relative"
+            className="arcade-motion-icon-btn min-h-[36px] min-w-[36px] flex items-center justify-center p-2 rounded-none bg-paper hover:bg-paper-3 border-2 border-muted hover:border-accent-2 text-ink-2 hover:text-ink relative focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             aria-label="Live Activity Notifications"
+            aria-expanded={notificationsOpen}
           >
-            <Bell className="h-4 w-4" />
-            {unreadNotificationCount > 0 ? (
-              <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-cyan-500 text-black font-bold text-[9px] flex items-center justify-center font-mono">
+            <Bell className="h-4 w-4" aria-hidden="true" />
+            {unreadNotificationCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-none bg-accent text-accent-ink border border-ink font-bold text-xs flex items-center justify-center num leading-none">
                 {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
               </span>
-            ) : (
-              <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
             )}
           </button>
 
@@ -164,53 +167,57 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         {/* User profile dropdown */}
         <div className="relative">
           <button
+            type="button"
             onClick={() => {
               setUserDropdownOpen(!userDropdownOpen);
               setNotificationsOpen(false);
             }}
-            className="flex items-center gap-2 p-1 pl-2 rounded-xl bg-[#11182A] hover:bg-[#172036] border border-[#273249] transition-colors"
+            aria-expanded={userDropdownOpen}
+            aria-haspopup="true"
+            className="flex items-center gap-2 p-1 pl-1.5 min-h-[36px] whitespace-nowrap rounded-none bg-paper hover:bg-paper-3 border-2 border-muted hover:border-accent-2 transition-colors duration-[var(--dur-micro)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-violet-600 to-cyan-400 flex items-center justify-center text-white text-xs font-bold font-mono">
+            <div className="h-7 w-7 rounded-none bg-accent text-accent-ink border border-ink flex items-center justify-center text-xs font-display">
               AR
             </div>
             <div className="hidden xl:flex flex-col text-left pr-1">
-              <span className="text-xs font-semibold text-slate-200 leading-tight">Alex Rivera</span>
-              <span className="text-[10px] text-slate-400 leading-tight">Lead Architect</span>
+              <span className="text-xs font-bold text-ink leading-tight">Alex Rivera</span>
+              <span className="text-xs text-muted leading-tight">Lead Architect</span>
             </div>
-            <ChevronDown className="h-3.5 w-3.5 text-slate-400 pr-0.5" />
+            <ChevronDown className="h-3.5 w-3.5 text-ink-2 pr-0.5" aria-hidden="true" />
           </button>
 
           {userDropdownOpen && (
-            <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-[#273249] bg-[#11182A] shadow-2xl p-2 text-xs space-y-1 z-50">
-              <div className="p-2.5 border-b border-[#273249] space-y-0.5">
-                <p className="font-semibold text-slate-200">Alex Rivera</p>
-                <p className="text-[11px] text-slate-400">alex.rivera@causechain.internal</p>
-                <span className="inline-block px-2 py-0.5 mt-1 rounded bg-violet-950 text-violet-300 font-mono text-[10px] border border-violet-800/40">
+            <div className="arcade-dropdown absolute right-0 mt-2 w-60 rounded-card border-2 border-ink bg-paper-2 shadow-[var(--shadow-card)] p-1.5 text-xs space-y-1 z-[var(--z-dropdown)] font-body">
+              <div className="p-2.5 border-b border-rule space-y-1">
+                <p className="font-bold text-ink">Alex Rivera</p>
+                <p className="text-xs text-muted truncate">alex.rivera@causechain.internal</p>
+                <span className="inline-block px-2 py-0.5 mt-1 rounded-none bg-paper-3 text-accent font-bold text-xs border border-accent">
                   Architect (Admin)
                 </span>
               </div>
               <Link
                 href="/settings"
                 onClick={() => setUserDropdownOpen(false)}
-                className="flex items-center gap-2.5 p-2 rounded-lg text-slate-300 hover:text-white hover:bg-[#172036] transition-colors"
+                className="flex items-center gap-2.5 p-2 rounded-none text-ink-2 hover:bg-accent hover:text-accent-ink arcade-cursor-row font-bold focus-visible:outline-2 focus-visible:outline-focus"
               >
-                <User className="h-4 w-4 text-slate-400" />
-                <span>Account & Credentials</span>
+                <User className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Account &amp; Credentials</span>
               </Link>
               <Link
                 href="/projects"
                 onClick={() => setUserDropdownOpen(false)}
-                className="flex items-center gap-2.5 p-2 rounded-lg text-slate-300 hover:text-white hover:bg-[#172036] transition-colors"
+                className="flex items-center gap-2.5 p-2 rounded-none text-ink-2 hover:bg-accent hover:text-accent-ink arcade-cursor-row font-bold focus-visible:outline-2 focus-visible:outline-focus"
               >
-                <FolderGit2 className="h-4 w-4 text-slate-400" />
+                <FolderGit2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>My Active Projects</span>
               </Link>
-              <div className="pt-1 border-t border-[#273249]">
+              <div className="pt-1 border-t border-rule">
                 <button
+                  type="button"
                   onClick={() => setUserDropdownOpen(false)}
-                  className="w-full flex items-center gap-2.5 p-2 rounded-lg text-rose-400 hover:bg-rose-950/30 transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 p-2 rounded-none text-crt-r hover:bg-crt-r hover:text-accent-ink font-bold transition-colors duration-[var(--dur-micro)] text-left focus-visible:outline-2 focus-visible:outline-focus"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Sign Out</span>
                 </button>
               </div>

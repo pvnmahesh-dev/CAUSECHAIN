@@ -119,9 +119,10 @@ jobs:
           NODE_ENV: test
         run: npm run test:migration-guard
 
-      - name: Run Feature & Regression Unit Suites (When Present)
+      - name: Run Feature, Bug-Fix & AI Mock-Isolation Suites
         env:
           NODE_ENV: test
         run: |
           npm run test:decision-status --if-present
           npm run test:project-validation --if-present
+          npm run test:ai-council-mock --if-present

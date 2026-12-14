@@ -10,6 +10,7 @@ import { ChronosAgent } from './agents/chronosAgent';
 import { SentronAgent } from './agents/sentronAgent';
 import { VeritasAgent } from './agents/veritasAgent';
 import { getGeminiProvider } from './geminiClient.service';
+import { MockModeForbiddenError } from './geminiErrors';
 import { ragPipelineService } from './rag/ragPipeline.service';
 import {
   AgentStatus,
@@ -23,6 +24,19 @@ import {
   VeritasFindings,
 } from './geminiTypes';
 
+export function isProductionRuntime(): boolean {
+  const nodeEnv = (process.env.NODE_ENV || config.nodeEnv || 'development').trim().toLowerCase();
+  const appEnv = (process.env.APP_ENV || '').trim().toLowerCase();
+  return nodeEnv === 'production' || appEnv === 'production';
+}
+
+export interface CouncilOrchestratorDeps {
+  decisionFindFirst?: typeof prisma.decision.findFirst;
+  relationshipFindMany?: typeof prisma.decisionRelationship.findMany;
+  ragService?: Pick<typeof ragPipelineService, 'indexDecision' | 'retrieveRagContext'>;
+  persistRun?: typeof aiAgentRunRepository.create;
+}
+
 export interface DeliberateOptions {
   projectId: string;
   decisionId: string;
@@ -33,20 +47,40 @@ export interface DeliberateOptions {
 }
 
 export class CouncilOrchestrator {
-  private provider: IGeminiProvider;
-  private hasCustomProvider: boolean;
-  private chronos: ChronosAgent;
-  private veritas: VeritasAgent;
-  private sentron: SentronAgent;
-  private athena: AthenaAgent;
+  private readonly provider: IGeminiProvider;
+  private readonly hasCustomProvider: boolean;
+  private readonly chronos: ChronosAgent;
+  private readonly veritas: VeritasAgent;
+  private readonly sentron: SentronAgent;
+  private readonly athena: AthenaAgent;
+  private readonly deps: CouncilOrchestratorDeps;
 
-  constructor(provider?: IGeminiProvider) {
+  constructor(provider?: IGeminiProvider, deps: CouncilOrchestratorDeps = {}) {
     this.hasCustomProvider = Boolean(provider);
     this.provider = provider || getGeminiProvider();
     this.chronos = new ChronosAgent(this.provider);
     this.veritas = new VeritasAgent(this.provider);
     this.sentron = new SentronAgent(this.provider);
     this.athena = new AthenaAgent(this.provider);
+    this.deps = deps;
+  }
+
+  public getProvider(): IGeminiProvider {
+    return this.provider;
+  }
+
+  public getAgents(): {
+    chronos: ChronosAgent;
+    veritas: VeritasAgent;
+    sentron: SentronAgent;
+    athena: AthenaAgent;
+  } {
+    return {
+      chronos: this.chronos,
+      veritas: this.veritas,
+      sentron: this.sentron,
+      athena: this.athena,
+    };
   }
 
   async deliberate(options: DeliberateOptions): Promise<CouncilConsolidatedReport> {
@@ -54,22 +88,35 @@ export class CouncilOrchestrator {
     const startTime = Date.now();
     const sessionId = `COUNCIL-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
 
-    const isProd = process.env.NODE_ENV === 'production';
-    const isStaging = process.env.APP_ENV === 'staging';
-    if (isProd && !isStaging && !this.hasCustomProvider && !forceMock && !config.geminiApiKey) {
+    const isProd = isProductionRuntime();
+    const isStaging = (process.env.APP_ENV || config.appEnv || '').trim().toLowerCase() === 'staging';
+
+    // Strict server-side policy: never permit mock deliberation mode in production
+    if (forceMock && isProd) {
+      throw new MockModeForbiddenError();
+    }
+
+    if (isProd && !isStaging && !this.hasCustomProvider && !config.geminiApiKey) {
       throw new Error('FATAL: GEMINI_API_KEY must be configured for AI Council deliberation in production.');
     }
 
+    // Request-scoped agent resolution: never mutate shared singleton properties
+    let activeChronos = this.chronos;
+    let activeVeritas = this.veritas;
+    let activeSentron = this.sentron;
+    let activeAthena = this.athena;
+
     if (forceMock) {
-      this.provider = getGeminiProvider(true);
-      this.chronos = new ChronosAgent(this.provider);
-      this.veritas = new VeritasAgent(this.provider);
-      this.sentron = new SentronAgent(this.provider);
-      this.athena = new AthenaAgent(this.provider);
+      const mockProvider = getGeminiProvider(true);
+      activeChronos = new ChronosAgent(mockProvider);
+      activeVeritas = new VeritasAgent(mockProvider);
+      activeSentron = new SentronAgent(mockProvider);
+      activeAthena = new AthenaAgent(mockProvider);
     }
 
     // 1. Gather all Decision Context
-    const decision = await prisma.decision.findFirst({
+    const findDecision = this.deps.decisionFindFirst || prisma.decision.findFirst.bind(prisma.decision);
+    const decision = await findDecision({
       where: { id: decisionId, projectId },
       include: {
         author: { select: { name: true, email: true } },
@@ -95,12 +142,15 @@ export class CouncilOrchestrator {
     }
 
     // Related decisions
+    const findRelationships =
+      this.deps.relationshipFindMany ||
+      prisma.decisionRelationship.findMany.bind(prisma.decisionRelationship);
     const [outboundRels, inboundRels] = await Promise.all([
-      prisma.decisionRelationship.findMany({
+      findRelationships({
         where: { sourceDecisionId: decisionId },
         include: { targetDecision: { select: { code: true, title: true } } },
       }),
-      prisma.decisionRelationship.findMany({
+      findRelationships({
         where: { targetDecisionId: decisionId },
         include: { sourceDecision: { select: { code: true, title: true } } },
       }),
@@ -134,10 +184,11 @@ export class CouncilOrchestrator {
     }));
 
     // Complete RAG Pipeline: Sync decision embedding and retrieve semantic context
+    const rag = this.deps.ragService || ragPipelineService;
     let ragContextBundle = { precedents: [] as any[], evidenceSnippets: [] as any[] };
     try {
-      await ragPipelineService.indexDecision(projectId, decisionId);
-      ragContextBundle = await ragPipelineService.retrieveRagContext(
+      await rag.indexDecision(projectId, decisionId);
+      ragContextBundle = await rag.retrieveRagContext(
         projectId,
         decisionId,
         `${decision.title}\n\n${decision.description}\n\n${decision.reasoning}`,
@@ -220,20 +271,20 @@ export class CouncilOrchestrator {
     // =========================================================================
     agentStatuses.chronos = 'RUNNING';
     agentStatuses.veritas = 'RUNNING';
-    onEvent?.({ type: 'agent_start', data: { agent: 'chronos', role: this.chronos.role, timestamp: new Date().toISOString() } });
-    onEvent?.({ type: 'agent_start', data: { agent: 'veritas', role: this.veritas.role, timestamp: new Date().toISOString() } });
+    onEvent?.({ type: 'agent_start', data: { agent: 'chronos', role: activeChronos.role, timestamp: new Date().toISOString() } });
+    onEvent?.({ type: 'agent_start', data: { agent: 'veritas', role: activeVeritas.role, timestamp: new Date().toISOString() } });
 
     const [chronosResult, veritasResult] = await Promise.allSettled([
       onEvent
-        ? this.chronos.executeStream(baseContext, (delta) =>
+        ? activeChronos.executeStream(baseContext, (delta) =>
             onEvent({ type: 'agent_chunk', data: { agent: 'chronos', delta } })
           )
-        : this.chronos.execute(baseContext),
+        : activeChronos.execute(baseContext),
       onEvent
-        ? this.veritas.executeStream(baseContext, (delta) =>
+        ? activeVeritas.executeStream(baseContext, (delta) =>
             onEvent({ type: 'agent_chunk', data: { agent: 'veritas', delta } })
           )
-        : this.veritas.execute(baseContext),
+        : activeVeritas.execute(baseContext),
     ]);
 
     // Handle Chronos
@@ -274,7 +325,7 @@ export class CouncilOrchestrator {
     // PHASE 3: Sentron (Contradiction & Risk Analyst, with live token streaming)
     // =========================================================================
     agentStatuses.sentron = 'RUNNING';
-    onEvent?.({ type: 'agent_start', data: { agent: 'sentron', role: this.sentron.role, timestamp: new Date().toISOString() } });
+    onEvent?.({ type: 'agent_start', data: { agent: 'sentron', role: activeSentron.role, timestamp: new Date().toISOString() } });
 
     try {
       const sentronContext = {
@@ -285,10 +336,10 @@ export class CouncilOrchestrator {
         },
       };
       const sentronRes = onEvent
-        ? await this.sentron.executeStream(sentronContext, (delta) =>
+        ? await activeSentron.executeStream(sentronContext, (delta) =>
             onEvent({ type: 'agent_chunk', data: { agent: 'sentron', delta } })
           )
-        : await this.sentron.execute(sentronContext);
+        : await activeSentron.execute(sentronContext);
 
       agentStatuses.sentron = 'COMPLETED';
       agentFindings.sentron = sentronRes.findings;
@@ -309,7 +360,7 @@ export class CouncilOrchestrator {
     // PHASE 4: Athena (Strategic Reasoning Agent, with live token streaming)
     // =========================================================================
     agentStatuses.athena = 'RUNNING';
-    onEvent?.({ type: 'agent_start', data: { agent: 'athena', role: this.athena.role, timestamp: new Date().toISOString() } });
+    onEvent?.({ type: 'agent_start', data: { agent: 'athena', role: activeAthena.role, timestamp: new Date().toISOString() } });
 
     try {
       const athenaContext = {
@@ -321,10 +372,10 @@ export class CouncilOrchestrator {
         },
       };
       const athenaRes = onEvent
-        ? await this.athena.executeStream(athenaContext, (delta) =>
+        ? await activeAthena.executeStream(athenaContext, (delta) =>
             onEvent({ type: 'agent_chunk', data: { agent: 'athena', delta } })
           )
-        : await this.athena.execute(athenaContext);
+        : await activeAthena.execute(athenaContext);
 
       agentStatuses.athena = 'COMPLETED';
       agentFindings.athena = athenaRes.findings;
@@ -469,8 +520,9 @@ export class CouncilOrchestrator {
       const allSuccess = Object.values(agentStatuses).every((s) => s === 'COMPLETED');
       const allFailed = Object.values(agentStatuses).every((s) => s === 'FAILED');
 
-      if (isMongoConnected()) {
-        await aiAgentRunRepository.create({
+      const persistRun = this.deps.persistRun || aiAgentRunRepository.create.bind(aiAgentRunRepository);
+      if (this.deps.persistRun || isMongoConnected()) {
+        await persistRun({
           decision_id: decisionId,
           project_id: projectId,
           session_id: sessionId,

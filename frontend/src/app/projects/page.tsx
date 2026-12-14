@@ -87,68 +87,101 @@ export default function ProjectsPage() {
     router.push(`/decisions?project=${project.id}`);
   };
 
+  const totalDecisionsCount = projects.reduce((sum, p) => sum + p.decisionCount, 0);
+  const avgHealthScore =
+    projects.length > 0
+      ? Math.round(projects.reduce((sum, p) => sum + p.healthScore, 0) / projects.length)
+      : 0;
+
   return (
     <AppLayout>
-      <div className="space-y-4 font-mono">
+      <div className="space-y-5 font-body">
         {/* Telemetry Strip */}
         {isLiveSource ? (
-          <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-[3px] bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 text-xs">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+          <div
+            role="status"
+            className="arcade-well flex items-center gap-3 px-4 py-2.5 border-2 border-accent-2 text-xs font-body text-ink-2"
+          >
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-none bg-accent-2 shrink-0" />
             <span>
-              <strong>LIVE BACKEND:</strong> Aggregating authorized architectural workspaces from PostgreSQL database.
+              <strong className="text-accent-2">Live backend:</strong> Aggregating authorized architectural workspaces from PostgreSQL database.
             </span>
           </div>
         ) : (
           <DemoDataBanner message="Managing 4 active architectural workspaces. Live database synchronization active." />
         )}
 
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-[#262F3E]">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="h-6 w-6 rounded-[2px] bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">
-                <FolderGit2 className="h-3.5 w-3.5" />
-              </div>
-              <h1 className="text-xl font-bold text-white tracking-tight font-sans">
-                Architectural Workspaces
+        {/* Arcade Page Masthead */}
+        <section
+          aria-labelledby="projects-heading"
+          className="arcade-well arcade-crt-grille p-4 sm:p-5 bg-paper-2 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        >
+          <div className="relative z-10 min-w-0">
+            <div className="flex flex-wrap items-baseline gap-3">
+              <h1
+                id="projects-heading"
+                className="arcade-rgb-split text-2xl sm:text-[2.074rem] leading-[1.02] text-ink"
+              >
+                Bounded Workspaces
               </h1>
-              <span className="text-xs text-slate-400 font-mono">
-                ({projects.length} Bounded Contexts)
+              <span className="text-xs font-bold num px-2 py-0.5 rounded-none bg-paper border border-rule text-accent-2 whitespace-nowrap">
+                {projects.length} contexts
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-sm text-ink-2 mt-1.5 max-w-2xl">
               Isolated system boundaries tracking decision provenance, causality graphs, and empirical evidence.
             </p>
           </div>
 
-          <Button
-            variant="ochre"
-            size="sm"
-            icon={<Plus className="h-3.5 w-3.5" />}
-            onClick={() => setIsModalOpen(true)}
-          >
-            Create Workspace
-          </Button>
-        </div>
+          <div className="relative z-10 flex flex-wrap items-center gap-3 shrink-0">
+            <div className="hidden sm:flex items-center gap-4 pr-3 border-r-2 border-rule text-xs num">
+              <div>
+                <span className="text-muted font-bold block">Total ADRs</span>
+                <span className="text-base font-black text-accent">{totalDecisionsCount}</span>
+              </div>
+              <div>
+                <span className="text-muted font-bold block">Mean health</span>
+                <span className="text-base font-black text-accent-2">{avgHealthScore}%</span>
+              </div>
+            </div>
+
+            <Button
+              variant="ochre"
+              size="sm"
+              className="min-h-[36px] shrink-0"
+              icon={<Plus className="h-3.5 w-3.5" />}
+              onClick={() => setIsModalOpen(true)}
+            >
+              Create Workspace
+            </Button>
+          </div>
+        </section>
 
         {/* Search, Filter & View Controls */}
-        <div className="p-3 rounded-[3px] border border-[#262F3E] bg-[#131720] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] w-full sm:w-80">
-            <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+        <div className="arcade-well p-3 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+          <div className="relative w-full md:w-80">
+            <Search
+              className="h-3.5 w-3.5 text-accent absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
             <input
+              id="projects-search-input"
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search workspaces by name or tech stack..."
-              className="w-full bg-transparent text-xs text-slate-100 placeholder-slate-400 focus:outline-none"
+              aria-label="Search workspaces by name or tech stack"
+              placeholder="Search workspaces by name or tech stack…"
+              className="arcade-input w-full min-h-[36px] pl-9 pr-3 py-1.5 text-xs text-ink placeholder:text-muted"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             <select
+              id="projects-category-filter"
+              aria-label="Filter workspaces by domain"
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="px-2 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-slate-200 focus:outline-none focus:border-amber-400 text-xs"
+              className="arcade-input min-h-[36px] px-2.5 py-1.5 text-xs font-bold text-ink"
             >
               <option value="all">All Domains</option>
               {categories
@@ -161,9 +194,11 @@ export default function ProjectsPage() {
             </select>
 
             <select
+              id="projects-sort-select"
+              aria-label="Sort workspaces"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'activity' | 'decisions' | 'health')}
-              className="px-2 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-slate-200 focus:outline-none focus:border-amber-400 text-xs"
+              className="arcade-input min-h-[36px] px-2.5 py-1.5 text-xs font-bold text-ink"
             >
               <option value="activity">Sort by Activity</option>
               <option value="decisions">Sort by Decisions</option>
@@ -171,28 +206,38 @@ export default function ProjectsPage() {
             </select>
 
             {/* View Mode Toggle */}
-            <div className="flex items-center border border-[#262F3E] rounded-[2px] bg-[#161B26] p-0.5">
+            <div
+              role="group"
+              aria-label="Workspace view layout"
+              className="flex items-center border-2 border-rule rounded-none bg-paper p-0.5 ml-auto sm:ml-0"
+            >
               <button
+                type="button"
                 onClick={() => setViewMode('grid')}
-                className={`p-1 rounded-[2px] transition-colors ${
-                  viewMode === 'grid'
-                    ? 'bg-amber-950/60 text-amber-300 font-bold'
-                    : 'text-slate-400 hover:text-white'
-                }`}
+                aria-pressed={viewMode === 'grid'}
+                aria-label="Grid view"
                 title="Grid View"
+                className={`arcade-motion-icon-btn min-h-[32px] min-w-[34px] flex items-center justify-center rounded-none focus-visible:outline-2 focus-visible:outline-focus ${
+                  viewMode === 'grid'
+                    ? 'bg-accent text-accent-ink font-bold'
+                    : 'text-ink-2 hover:text-ink hover:bg-paper-3'
+                }`}
               >
-                <LayoutGrid className="h-3.5 w-3.5" />
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('table')}
-                className={`p-1 rounded-[2px] transition-colors ${
-                  viewMode === 'table'
-                    ? 'bg-amber-950/60 text-amber-300 font-bold'
-                    : 'text-slate-400 hover:text-white'
-                }`}
+                aria-pressed={viewMode === 'table'}
+                aria-label="Table view"
                 title="Table View"
+                className={`arcade-motion-icon-btn min-h-[32px] min-w-[34px] flex items-center justify-center rounded-none focus-visible:outline-2 focus-visible:outline-focus ${
+                  viewMode === 'table'
+                    ? 'bg-accent text-accent-ink font-bold'
+                    : 'text-ink-2 hover:text-ink hover:bg-paper-3'
+                }`}
               >
-                <List className="h-3.5 w-3.5" />
+                <List className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -200,23 +245,26 @@ export default function ProjectsPage() {
 
         {/* Workspace Display: Loading, Empty State, or Grid vs Table */}
         {isLoading ? (
-          <div className="p-12 text-center border border-[#262F3E] rounded-[3px] bg-[#131720]">
-            <Loader2 className="h-6 w-6 text-amber-400 animate-spin mx-auto mb-2" />
-            <p className="text-xs text-slate-300">Querying authorized workspaces from PostgreSQL...</p>
+          <div className="arcade-well p-12 text-center">
+            <Loader2 className="h-6 w-6 text-accent animate-spin mx-auto mb-2.5" aria-hidden="true" />
+            <p className="text-sm font-bold text-ink-2">
+              Querying authorized workspaces from PostgreSQL…
+            </p>
           </div>
         ) : filteredProjects.length === 0 ? (
-          <div className="p-8 text-center border border-[#262F3E] rounded-[3px] bg-[#131720]">
-            <FolderGit2 className="h-10 w-10 text-slate-500 mx-auto mb-3" />
-            <h3 className="text-sm font-semibold text-slate-200">No Architectural Workspaces Found</h3>
-            <p className="text-xs text-slate-400 max-w-md mx-auto mt-1 mb-4">
+          <div className="arcade-well p-8 text-center space-y-3">
+            <FolderGit2 className="h-10 w-10 text-muted mx-auto" aria-hidden="true" />
+            <h2 className="text-base font-black text-ink">No Architectural Workspaces Found</h2>
+            <p className="text-sm text-ink-2 max-w-md mx-auto">
               {isLiveSource
                 ? 'No workspaces are currently associated with your account in the PostgreSQL registry. Initialize a new bounded context to begin recording decisions and evidence.'
                 : 'No demo workspaces matched your filter criteria.'}
             </p>
-            <div className="flex items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <Button
                 variant="ochre"
                 size="sm"
+                className="min-h-[36px]"
                 icon={<Plus className="h-3.5 w-3.5" />}
                 onClick={() => setIsModalOpen(true)}
               >
@@ -226,6 +274,7 @@ export default function ProjectsPage() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="min-h-[36px]"
                   onClick={() => {
                     setProjects(DEMO_PROJECTS);
                     setIsLiveSource(false);
@@ -237,7 +286,7 @@ export default function ProjectsPage() {
             </div>
           </div>
         ) : viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
+          <div className="arcade-stagger grid grid-cols-1 md:grid-cols-2 gap-4">
             {filteredProjects.map((proj) => (
               <ProjectCard
                 key={proj.id}
@@ -247,38 +296,48 @@ export default function ProjectsPage() {
             ))}
           </div>
         ) : (
-          <div className="rounded-[4px] border border-[#262F3E] bg-[#131720] overflow-hidden">
+          <div className="arcade-well overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#161B26] border-b border-[#262F3E] text-[10px] text-slate-400 uppercase tracking-wider">
-                  <tr>
-                    <th className="p-3">Workspace Name</th>
-                    <th className="p-3">Domain Category</th>
-                    <th className="p-3">Decisions</th>
-                    <th className="p-3">Evidence</th>
-                    <th className="p-3">Health</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3 text-right">Actions</th>
+              <table className="w-full text-left border-collapse text-xs font-body">
+                <thead>
+                  <tr className="bg-paper border-b-2 border-rule text-xs font-bold text-ink-2">
+                    <th className="py-2.5 px-3 whitespace-nowrap">Workspace name</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap hidden md:table-cell">Domain category</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap text-right">Decisions</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap text-right hidden sm:table-cell">Evidence</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap text-right">Health</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Status</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#262F3E]">
+                <tbody className="divide-y divide-rule">
                   {filteredProjects.map((p) => (
                     <tr
                       key={p.id}
                       onClick={() => handleProjectSelect(p)}
-                      className="hover:bg-[#181F2B] cursor-pointer transition-colors"
+                      className="arcade-cursor-row group cursor-pointer"
                     >
-                      <td className="p-3">
-                        <p className="font-bold text-slate-100 font-sans">{p.name}</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">{p.description}</p>
+                      <td className="py-3 px-3 min-w-[160px] max-w-sm">
+                        <p className="font-bold text-ink group-hover:text-accent-ink truncate">
+                          {p.name}
+                        </p>
+                        <p className="text-xs text-muted group-hover:text-accent-ink/80 mt-0.5 line-clamp-1">
+                          {p.description}
+                        </p>
                       </td>
-                      <td className="p-3 text-slate-300 uppercase text-[10px]">{p.category}</td>
-                      <td className="p-3 text-amber-400 font-bold">{p.decisionCount}</td>
-                      <td className="p-3 text-emerald-400 font-bold">{p.evidenceCount}</td>
-                      <td className="p-3">
-                        <span className="font-bold text-emerald-400">{p.healthScore}%</span>
+                      <td className="py-3 px-3 text-ink-2 group-hover:text-accent-ink whitespace-nowrap hidden md:table-cell">
+                        {p.category}
                       </td>
-                      <td className="p-3">
+                      <td className="py-3 px-3 text-right num font-bold text-accent group-hover:text-accent-ink whitespace-nowrap">
+                        {p.decisionCount}
+                      </td>
+                      <td className="py-3 px-3 text-right num font-bold text-accent-2 group-hover:text-accent-ink whitespace-nowrap hidden sm:table-cell">
+                        {p.evidenceCount}
+                      </td>
+                      <td className="py-3 px-3 text-right num font-bold text-accent-2 group-hover:text-accent-ink whitespace-nowrap">
+                        {p.healthScore}%
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <Badge
                           variant={
                             p.status === 'active'
@@ -288,15 +347,23 @@ export default function ProjectsPage() {
                               : 'neutral'
                           }
                           size="sm"
-                          dot
+                          dot={false}
                         >
                           {p.status}
                         </Badge>
                       </td>
-                      <td className="p-3 text-right">
-                        <Button variant="ghost" size="sm" icon={<ArrowRight className="h-3 w-3" />}>
-                          Open
-                        </Button>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleProjectSelect(p);
+                          }}
+                          className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-none border border-rule group-hover:border-accent-ink bg-paper-3 group-hover:bg-accent-ink text-ink group-hover:text-accent-2 font-bold text-xs focus-visible:outline-2 focus-visible:outline-focus"
+                        >
+                          <span>Open</span>
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                        </button>
                       </td>
                     </tr>
                   ))}

@@ -9,87 +9,110 @@ export const CouncilActivityFeed: React.FC = () => {
   const getAgentIcon = (role: string) => {
     switch (role) {
       case 'historian':
-        return <History className="h-3.5 w-3.5 text-blue-400" />;
+        return <History className="h-3.5 w-3.5 text-crt-c shrink-0" aria-hidden="true" />;
       case 'evidence_analyst':
-        return <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />;
+        return <ShieldCheck className="h-3.5 w-3.5 text-accent-2 shrink-0" aria-hidden="true" />;
       case 'risk_analyst':
-        return <AlertTriangle className="h-3.5 w-3.5 text-rose-400" />;
+        return <AlertTriangle className="h-3.5 w-3.5 text-crt-r shrink-0" aria-hidden="true" />;
       default:
-        return <Compass className="h-3.5 w-3.5 text-amber-400" />;
+        return <Compass className="h-3.5 w-3.5 text-accent shrink-0" aria-hidden="true" />;
     }
   };
 
-  const getSeverityStyle = (severity?: string) => {
+  const getSeverityBorder = (severity?: string) => {
     switch (severity) {
       case 'critical':
-        return 'border-rose-900/60 bg-rose-950/20 text-rose-300';
+        return 'border-l-crt-r';
       case 'warning':
-        return 'border-amber-900/60 bg-amber-950/20 text-amber-300';
+        return 'border-l-accent';
       case 'success':
-        return 'border-emerald-900/60 bg-emerald-950/20 text-emerald-300';
+        return 'border-l-accent-2';
       default:
-        return 'border-[#262F3E] bg-[#161B26] text-slate-300';
+        return 'border-l-crt-c';
+    }
+  };
+
+  const getSeverityTag = (severity?: string) => {
+    switch (severity) {
+      case 'critical':
+        return 'text-crt-r border-crt-r';
+      case 'warning':
+        return 'text-accent border-accent';
+      case 'success':
+        return 'text-accent-2 border-accent-2';
+      default:
+        return 'text-crt-c border-crt-c';
     }
   };
 
   return (
-    <div className="rounded-[4px] border border-[#262F3E] bg-[#131720] p-4 shadow-sm font-mono text-xs">
-      <div className="flex items-center justify-between pb-3 border-b border-[#262F3E] mb-3">
-        <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-[2px] bg-[#161B26] border border-[#262F3E] flex items-center justify-center text-amber-400">
-            <Bot className="h-3.5 w-3.5" />
-          </div>
-          <div>
-            <h3 className="text-xs font-bold text-slate-100 uppercase tracking-wider">
-              AI Decision Council Activity Feed
+    <section
+      aria-label="AI decision council activity feed"
+      className="arcade-well overflow-hidden font-body text-xs"
+    >
+      <div className="arcade-crt-grille flex items-center justify-between gap-2 p-4 border-b-2 border-rule bg-paper-3">
+        <div className="relative z-10 flex items-center gap-2.5 min-w-0">
+          <Bot className="h-4 w-4 text-accent shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <h3 className="text-sm font-black text-ink">
+              AI decision council feed
             </h3>
-            <p className="text-[10px] text-slate-400 mt-0.5">
-              Live multi-agent consensus, contradictions &amp; forensic citations.
+            <p className="text-xs text-ink-2 mt-0.5">
+              Multi-agent consensus, contradictions, and citations.
             </p>
           </div>
         </div>
         <Link
           href="/ai-council"
-          className="flex items-center gap-1 text-[11px] text-amber-400 hover:text-amber-300 font-bold transition-colors"
+          className="relative z-10 flex items-center gap-1 text-xs text-accent-2 hover:text-accent font-bold underline decoration-2 underline-offset-4 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-focus"
         >
           <span>Chamber</span>
-          <ArrowUpRight className="h-3.5 w-3.5" />
+          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="divide-y divide-rule">
         {DEMO_COUNCIL_FINDINGS.map((finding, idx) => (
           <div
             key={idx}
-            className={`p-3 rounded-[3px] border space-y-1.5 transition-colors hover:bg-[#181F2B] ${getSeverityStyle(
+            className={`p-3.5 border-l-4 space-y-2 hover:bg-paper-3 transition-colors duration-[var(--dur-micro)] ${getSeverityBorder(
               finding.severity
             )}`}
           >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 {getAgentIcon(finding.agentRole)}
-                <span className="text-xs font-bold font-mono tracking-wide">{finding.agentName}</span>
+                <span className="text-xs font-bold text-ink truncate">{finding.agentName}</span>
               </div>
-              <span className="text-[9px] uppercase font-mono px-1.5 py-0.2 rounded-[2px] bg-black/40 border border-white/10 font-bold">
-                [{finding.severity || 'info'}]
+              <span
+                className={`text-xs px-1.5 py-0.5 rounded-none bg-paper border font-bold leading-none shrink-0 ${getSeverityTag(
+                  finding.severity
+                )}`}
+              >
+                {finding.severity || 'info'}
               </span>
             </div>
 
-            <p className="text-xs font-semibold text-slate-100 font-sans">{finding.headline}</p>
+            <p className="text-xs font-bold text-ink leading-snug">{finding.headline}</p>
 
-            <p className="text-[11px] text-slate-300/90 leading-relaxed font-sans">{finding.content}</p>
+            <p className="text-xs text-ink-2 leading-relaxed">{finding.content}</p>
 
-            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/5 text-[9px] font-mono text-slate-400">
-              <span className="text-slate-400">Citations:</span>
-              {finding.citations.map((cite, cIdx) => (
-                <span key={cIdx} className="px-1 py-0.2 rounded-[2px] bg-[#11151D] text-amber-300 border border-[#262F3E]">
-                  {cite}
-                </span>
-              ))}
-            </div>
+            {finding.citations && finding.citations.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-rule text-xs">
+                <span className="text-muted font-bold">Citations:</span>
+                {finding.citations.map((cite, cIdx) => (
+                  <span
+                    key={cIdx}
+                    className="font-mono px-1.5 py-0.5 rounded-none bg-paper text-accent border border-rule"
+                  >
+                    {cite}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 };

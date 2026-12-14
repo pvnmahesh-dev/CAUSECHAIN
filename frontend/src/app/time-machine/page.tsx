@@ -4,36 +4,39 @@ import React from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { DemoDataBanner } from '@/components/common/DemoDataBanner';
 import { RevisionComparisonView } from '@/components/timemachine/RevisionComparisonView';
-import { History } from 'lucide-react';
 
 export default function TimeMachinePage() {
   return (
     <AppLayout>
-      <div className="space-y-4 font-mono">
+      <div className="space-y-5 font-body">
         <DemoDataBanner message="Decision Time Machine exploring immutable stratigraphic revisions. Database audit log playback active." />
 
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-[#262F3E]">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="h-6 w-6 rounded-[2px] bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">
-                <History className="h-3.5 w-3.5" />
-              </div>
-              <h1 className="text-xl font-bold text-white tracking-tight font-sans">
-                Stratigraphic Decision Time Machine
-              </h1>
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">
+        {/* Arcade Time Machine Masthead */}
+        <section
+          aria-labelledby="time-machine-heading"
+          className="arcade-well arcade-crt-grille p-4 sm:p-5 bg-paper-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="relative z-10 min-w-0">
+            <h1
+              id="time-machine-heading"
+              className="arcade-rgb-split text-2xl sm:text-[2.074rem] leading-[1.02] text-ink"
+            >
+              Time Machine
+            </h1>
+            <p className="text-sm text-ink-2 mt-1.5 max-w-2xl">
               Excavate architectural revisions, inspect historical strata, and analyze natural language rationale evolution.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-slate-300">
-            <span className="text-amber-400 font-bold">DEC-104</span>
-            <span>&bull;</span>
-            <span className="text-slate-400">4 Historical Strata</span>
+          <div className="relative z-10 flex items-center gap-3 text-xs shrink-0 self-start sm:self-auto">
+            <span className="font-mono font-bold text-accent bg-paper px-2.5 py-1 rounded-none border border-accent">
+              DEC-104
+            </span>
+            <span className="text-ink-2 font-bold border-l border-rule pl-3 num">
+              4 historical strata
+            </span>
           </div>
-        </div>
+        </section>
 
         {/* Revision Comparison Workbench */}
         <RevisionComparisonView />

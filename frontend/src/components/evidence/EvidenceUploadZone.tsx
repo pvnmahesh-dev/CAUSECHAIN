@@ -37,7 +37,8 @@ export const EvidenceUploadZone: React.FC<EvidenceUploadZoneProps> = ({ onUpload
               avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100',
             },
             linkedDecisionIds: ['dec-1'],
-            summary: 'Empirical artifact committed to chain of custody. SHA-256 verified and indexed for multi-agent council cross-examination.',
+            summary:
+              'Empirical artifact committed to chain of custody. SHA-256 verified and indexed for multi-agent council cross-examination.',
             confidenceScore: 98,
           };
 
@@ -64,68 +65,69 @@ export const EvidenceUploadZone: React.FC<EvidenceUploadZoneProps> = ({ onUpload
   };
 
   return (
-    <div
-      onClick={() => fileInputRef.current?.click()}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setIsDragging(true);
-      }}
-      onDragLeave={() => setIsDragging(false)}
-      onDrop={handleDrop}
-      className={`rounded-[4px] border-2 border-dashed p-5 text-center transition-colors font-mono cursor-pointer ${
-        isDragging
-          ? 'border-emerald-400 bg-emerald-950/20'
-          : 'border-[#262F3E] bg-[#131720] hover:border-[#3E4C63] hover:bg-[#161B26]'
-      }`}
-    >
+    <div className="font-body">
       <input
         type="file"
         ref={fileInputRef}
         onChange={handleFileChange}
-        className="hidden"
+        className="sr-only"
+        aria-label="Select evidence artifact file"
       />
-      <div className="flex flex-col items-center justify-center space-y-2.5">
-        <div className="h-10 w-10 rounded-[2px] bg-[#161B26] border border-[#262F3E] flex items-center justify-center text-emerald-400 shadow-sm">
-          <UploadCloud className="h-5 w-5" />
-        </div>
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
+        className={`arcade-motion-card w-full rounded-card border-2 border-dashed p-5 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+          isDragging
+            ? 'border-accent-2 bg-paper-3 -translate-y-[2px]'
+            : 'border-rule bg-paper-2 hover:border-accent-2 hover:bg-paper-3'
+        }`}
+      >
+        <div className="flex flex-col items-center justify-center space-y-2.5">
+          <div className="flex items-center gap-2 text-accent-2">
+            <UploadCloud className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <h2 className="text-sm font-black text-ink tracking-[-0.02em]">
+              Forensic ingestion bay: deposit evidence artifact
+            </h2>
+          </div>
 
-        <div>
-          <h4 className="text-xs font-bold text-slate-100 uppercase tracking-wider font-mono">
-            Forensic Ingestion Bay // Deposit Evidence Artifact
-          </h4>
-          <p className="text-[11px] text-slate-400 mt-0.5 max-w-md mx-auto leading-relaxed">
+          <p className="text-xs text-ink-2 max-w-lg mx-auto leading-relaxed">
             Drop empirical benchmarks, load test CSVs, architecture RFCs, or post-mortem incident logs to establish verifiable chain of custody.
           </p>
-        </div>
 
-        {uploading ? (
-          <div className="w-full max-w-xs space-y-1.5 pt-1">
-            <div className="flex items-center justify-between text-[10px] text-emerald-400">
-              <span className="flex items-center gap-1">
-                <Hash className="h-3 w-3 animate-spin" />
-                Computing SHA-256 Checksum...
+          {uploading ? (
+            <div className="w-full max-w-xs space-y-1.5 pt-1">
+              <div className="flex items-center justify-between text-xs text-accent-2 font-bold num">
+                <span className="inline-flex items-center gap-1.5">
+                  <Hash className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>Computing SHA-256 checksum…</span>
+                </span>
+                <span>{progress}%</span>
+              </div>
+              <div className="h-2 w-full rounded-none bg-paper border border-rule overflow-hidden">
+                <div
+                  className="arcade-progress-bar h-full bg-accent-2"
+                  style={{ transform: `scaleX(${progress / 100})` }}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs">
+              <span className="px-2 py-0.5 rounded-none bg-paper border border-rule text-ink-2 font-bold">
+                Supported: .json, .csv, .md, .pdf, .log
               </span>
-              <span>{progress}%</span>
+              <span className="px-2 py-0.5 rounded-none bg-paper border border-accent-2 text-accent-2 font-bold">
+                Client SHA-256 pre-hashed
+              </span>
             </div>
-            <div className="h-1 w-full rounded-[2px] bg-slate-800 overflow-hidden">
-              <div
-                className="h-full bg-emerald-500 transition-all duration-200"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[10px] text-slate-400">
-            <span className="px-1.5 py-0.5 rounded-[2px] bg-[#11151D] border border-[#262F3E]">
-              Supported: .JSON, .CSV, .MD, .PDF, .LOG
-            </span>
-            <span>&bull;</span>
-            <span className="text-emerald-400 font-semibold">
-              Client SHA-256 Pre-Hashed
-            </span>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      </button>
     </div>
   );
 };

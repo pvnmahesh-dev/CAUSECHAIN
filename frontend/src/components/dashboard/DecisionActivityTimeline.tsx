@@ -2,8 +2,8 @@
 
 import React from 'react';
 import {
-  AreaChart,
-  Area,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -11,79 +11,102 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { DEMO_ANALYTICS } from '@/data/mockData';
+import { usePrefersReducedMotion } from '@/lib/motion/useReducedMotion';
 
 export const DecisionActivityTimeline: React.FC = () => {
+  const data = DEMO_ANALYTICS.trendOverTime || [];
+  const prefersReducedMotion = usePrefersReducedMotion();
+
   return (
-    <div className="rounded-[4px] border border-[#262F3E] bg-[#131720] p-4 shadow-sm font-mono text-xs">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#262F3E] gap-2">
+    <section
+      aria-label="Decision velocity and review throughput"
+      className="arcade-well arcade-enter p-4 font-body text-xs"
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b-2 border-rule gap-2">
         <div>
-          <h3 className="text-xs font-bold text-slate-100 uppercase tracking-wider">
-            Decision Velocity &amp; Review Throughput
+          <h3 className="text-sm font-black text-ink">
+            Decision velocity &amp; review throughput
           </h3>
-          <p className="text-[10px] text-slate-400 mt-0.5">
-            Monthly decision recording, peer consensus endorsements, and contradiction audits.
+          <p className="text-xs text-muted mt-0.5">
+            Monthly decision recording and peer consensus endorsements.
           </p>
         </div>
-        <div className="flex items-center gap-3 text-[10px] font-mono">
-          <span className="flex items-center gap-1.5 text-amber-400">
-            <span className="h-2 w-2 rounded-[1px] bg-amber-400" />
-            Recorded
+        <div className="flex items-center gap-4 text-xs font-bold text-ink-2 shrink-0">
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-none bg-accent" />
+            <span>Recorded</span>
           </span>
-          <span className="flex items-center gap-1.5 text-emerald-400">
-            <span className="h-2 w-2 rounded-[1px] bg-emerald-400" />
-            Endorsed
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-none bg-accent-2" />
+            <span>Endorsed</span>
           </span>
         </div>
       </div>
 
-      <div className="h-64 w-full pt-3">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={DEMO_ANALYTICS.trendOverTime} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-            <defs>
-              <linearGradient id="colorOchre" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="#F59E0B" stopOpacity={0.0} />
-              </linearGradient>
-              <linearGradient id="colorEmerald" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#10B981" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="#10B981" stopOpacity={0.0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="2 2" stroke="#1E2532" vertical={false} />
-            <XAxis dataKey="month" stroke="#64748B" fontSize={10} tickLine={false} fontFamily="monospace" />
-            <YAxis stroke="#64748B" fontSize={10} tickLine={false} axisLine={false} fontFamily="monospace" />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: '#11151D',
-                borderColor: '#262F3E',
-                borderRadius: '3px',
-                fontSize: '11px',
-                color: '#F8FAFC',
-                fontFamily: 'monospace',
-                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.7)',
-              }}
-            />
-            <Area
-              type="monotone"
-              dataKey="created"
-              stroke="#F59E0B"
-              strokeWidth={1.5}
-              fillOpacity={1}
-              fill="url(#colorOchre)"
-              name="Decisions Recorded"
-            />
-            <Area
-              type="monotone"
-              dataKey="reviewed"
-              stroke="#10B981"
-              strokeWidth={1.5}
-              fillOpacity={1}
-              fill="url(#colorEmerald)"
-              name="Reviews Endorsed"
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
+      {data.length === 0 ? (
+        <div className="h-64 flex items-center justify-center text-xs text-muted">
+          No historical throughput data available.
+        </div>
+      ) : (
+        <div className="h-64 w-full pt-4">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data} margin={{ top: 10, right: 12, left: -18, bottom: 0 }}>
+              <CartesianGrid stroke="var(--color-rule)" strokeWidth={1} vertical={false} />
+              <XAxis
+                dataKey="month"
+                stroke="var(--color-muted)"
+                fontSize={11}
+                tickLine={false}
+                axisLine={{ stroke: 'var(--color-rule)' }}
+                fontFamily="var(--font-body)"
+              />
+              <YAxis
+                stroke="var(--color-muted)"
+                fontSize={11}
+                tickLine={false}
+                axisLine={false}
+                allowDecimals={false}
+                fontFamily="var(--font-body)"
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: 'var(--color-paper-2)',
+                  borderColor: 'var(--color-ink)',
+                  borderWidth: '2px',
+                  borderRadius: '4px',
+                  fontSize: '12px',
+                  color: 'var(--color-ink)',
+                  fontFamily: 'var(--font-body)',
+                  boxShadow: 'var(--shadow-card)',
+                }}
+                labelStyle={{ fontWeight: 700, color: 'var(--color-ink)' }}
+              />
+              <Line
+                type="monotone"
+                dataKey="created"
+                stroke="var(--color-accent)"
+                strokeWidth={2.5}
+                dot={{ r: 3, fill: 'var(--color-accent)', strokeWidth: 0 }}
+                activeDot={{ r: 5, fill: 'var(--color-accent)', stroke: 'var(--color-ink)', strokeWidth: 2 }}
+                name="Decisions Recorded"
+                isAnimationActive={!prefersReducedMotion}
+                animationDuration={380}
+              />
+              <Line
+                type="monotone"
+                dataKey="reviewed"
+                stroke="var(--color-accent-2)"
+                strokeWidth={2.5}
+                dot={{ r: 3, fill: 'var(--color-accent-2)', strokeWidth: 0 }}
+                activeDot={{ r: 5, fill: 'var(--color-accent-2)', stroke: 'var(--color-ink)', strokeWidth: 2 }}
+                name="Reviews Endorsed"
+                isAnimationActive={!prefersReducedMotion}
+                animationDuration={380}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </section>
   );
 };

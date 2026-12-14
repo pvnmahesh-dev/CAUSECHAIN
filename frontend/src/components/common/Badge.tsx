@@ -29,43 +29,43 @@ export const Badge: React.FC<BadgeProps> = ({
   dot = false,
 }) => {
   const variantStyles: Record<BadgeVariant, string> = {
-    success: 'bg-emerald-950/50 text-emerald-300 border-emerald-800/80',
-    emerald: 'bg-emerald-950/50 text-emerald-300 border-emerald-800/80',
-    warning: 'bg-amber-950/50 text-amber-300 border-amber-800/80',
-    ochre: 'bg-amber-950/50 text-amber-300 border-amber-800/80',
-    danger: 'bg-rose-950/50 text-rose-300 border-rose-800/80',
-    crimson: 'bg-rose-950/50 text-rose-300 border-rose-800/80',
-    violet: 'bg-blue-950/50 text-blue-300 border-blue-800/80',
-    blueprint: 'bg-blue-950/50 text-blue-300 border-blue-800/80',
-    cyan: 'bg-amber-950/50 text-amber-300 border-amber-800/80',
-    neutral: 'bg-[#0E1118] text-slate-300 border-[#1E2638]',
-    outline: 'bg-transparent text-slate-300 border-[#1E2638]',
+    success: 'bg-paper-3 text-accent-2 border-accent-2',
+    emerald: 'bg-paper-3 text-accent-2 border-accent-2',
+    warning: 'bg-paper-3 text-accent border-accent',
+    ochre: 'bg-paper-3 text-accent border-accent',
+    danger: 'bg-paper-3 text-crt-r border-crt-r',
+    crimson: 'bg-paper-3 text-crt-r border-crt-r',
+    violet: 'bg-paper-3 text-crt-c border-crt-c',
+    blueprint: 'bg-paper-3 text-crt-c border-crt-c',
+    cyan: 'bg-paper-3 text-accent border-accent',
+    neutral: 'bg-paper-2 text-ink-2 border-rule',
+    outline: 'bg-transparent text-ink-2 border-rule',
   };
 
   const dotColors: Record<BadgeVariant, string> = {
-    success: 'bg-emerald-400',
-    emerald: 'bg-emerald-400',
-    warning: 'bg-amber-400',
-    ochre: 'bg-amber-400',
-    danger: 'bg-rose-400',
-    crimson: 'bg-rose-400',
-    violet: 'bg-blue-400',
-    blueprint: 'bg-blue-400',
-    cyan: 'bg-amber-400',
-    neutral: 'bg-slate-400',
-    outline: 'bg-slate-400',
+    success: 'bg-accent-2',
+    emerald: 'bg-accent-2',
+    warning: 'bg-accent',
+    ochre: 'bg-accent',
+    danger: 'bg-crt-r',
+    crimson: 'bg-crt-r',
+    violet: 'bg-crt-c',
+    blueprint: 'bg-crt-c',
+    cyan: 'bg-accent',
+    neutral: 'bg-muted',
+    outline: 'bg-muted',
   };
 
   const sizeStyles = {
-    sm: 'text-[9px] px-1.5 py-0.5 font-semibold tracking-wider',
-    md: 'text-[11px] px-2 py-0.5 font-semibold tracking-wider',
+    sm: 'text-xs px-1.5 py-0.5 font-bold',
+    md: 'text-xs px-2 py-0.5 font-bold',
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-[2px] border uppercase font-mono tracking-wider ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-none border font-body leading-none ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
     >
-      {dot && <span className={`h-1.5 w-1.5 rounded-full ${dotColors[variant]} shrink-0`} />}
+      {dot && <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-none ${dotColors[variant]} shrink-0`} />}
       {children}
     </span>
   );

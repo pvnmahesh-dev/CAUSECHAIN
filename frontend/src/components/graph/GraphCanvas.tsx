@@ -14,9 +14,20 @@ import { DEMO_GRAPH_DATA } from '@/data/mockData';
 import { GraphNode, GraphEdge, NodeType } from '@/types';
 import { Button } from '@/components/common/Button';
 import { fetchProjects, fetchProjectGraph } from '@/services/api';
+import { usePrefersReducedMotion } from '@/lib/motion/useReducedMotion';
+
+const FILTER_TYPES: Array<{ value: string; label: string }> = [
+  { value: 'all', label: 'All nodes' },
+  { value: 'decision', label: 'Decision' },
+  { value: 'evidence', label: 'Evidence' },
+  { value: 'assumption', label: 'Assumption' },
+  { value: 'risk', label: 'Risk' },
+  { value: 'outcome', label: 'Outcome' },
+];
 
 export const GraphCanvas: React.FC = () => {
   const router = useRouter();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [nodes, setNodes] = useState<GraphNode[]>(DEMO_GRAPH_DATA.nodes);
   const [edges, setEdges] = useState<GraphEdge[]>(DEMO_GRAPH_DATA.edges);
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(nodes[0] || null);
@@ -63,7 +74,8 @@ export const GraphCanvas: React.FC = () => {
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
-    if (e.target === containerRef.current || (e.target as HTMLElement).tagName === 'svg') {
+    const tag = (e.target as HTMLElement).tagName.toLowerCase();
+    if (e.target === containerRef.current || tag === 'svg' || tag === 'rect') {
       setIsDragging(true);
       setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
     }
@@ -116,34 +128,34 @@ export const GraphCanvas: React.FC = () => {
   const getNodeColor = (type: NodeType) => {
     switch (type) {
       case 'decision':
-        return { bg: '#F59E0B', border: '#D97706', text: '#0D0F14', label: 'Decision' };
+        return { bg: 'var(--color-accent)', border: 'var(--color-accent)', label: 'Decision' };
       case 'evidence':
-        return { bg: '#10B981', border: '#059669', text: '#0D0F14', label: 'Evidence' };
+        return { bg: 'var(--color-accent-2)', border: 'var(--color-accent-2)', label: 'Evidence' };
       case 'assumption':
-        return { bg: '#FBBF24', border: '#B45309', text: '#0D0F14', label: 'Assumption' };
+        return { bg: 'var(--color-ink-2)', border: 'var(--color-ink-2)', label: 'Assumption' };
       case 'risk':
-        return { bg: '#F43F5E', border: '#BE123C', text: '#FFFFFF', label: 'Risk' };
+        return { bg: 'var(--color-crt-r)', border: 'var(--color-crt-r)', label: 'Risk' };
       case 'outcome':
-        return { bg: '#3B82F6', border: '#2563EB', text: '#FFFFFF', label: 'Outcome' };
+        return { bg: 'var(--color-crt-c)', border: 'var(--color-crt-c)', label: 'Outcome' };
       case 'alternative':
-        return { bg: '#64748B', border: '#475569', text: '#FFFFFF', label: 'Alternative' };
+        return { bg: 'var(--color-muted)', border: 'var(--color-muted)', label: 'Alternative' };
       default:
-        return { bg: '#1F2636', border: '#262F3E', text: '#F8FAFC', label: 'Node' };
+        return { bg: 'var(--color-ink-2)', border: 'var(--color-rule)', label: 'Node' };
     }
   };
 
   const getEdgeColor = (type?: string) => {
     switch (type) {
       case 'supports':
-        return '#10B981'; // Phosphor Emerald
+        return 'var(--color-accent-2)';
       case 'contradicts':
-        return '#F43F5E'; // Inquest Crimson
+        return 'var(--color-crt-r)';
       case 'depends_on':
-        return '#3B82F6'; // Causal Blueprint
+        return 'var(--color-crt-c)';
       case 'leads_to':
-        return '#F59E0B'; // Archival Ochre
+        return 'var(--color-accent)';
       default:
-        return '#475569';
+        return 'var(--color-muted)';
     }
   };
 
@@ -151,346 +163,460 @@ export const GraphCanvas: React.FC = () => {
     ? edges.filter((e) => e.source === selectedNode.id || e.target === selectedNode.id)
     : [];
 
+  const isRoutableEntity =
+    selectedNode?.type === 'decision' || selectedNode?.type === 'evidence';
+
   return (
-    <div className="relative w-full h-[700px] rounded-[4px] border border-[#262F3E] bg-[#0A0D13] overflow-hidden flex flex-col select-none font-mono">
+    <section
+      aria-label="Causal lineage graph explorer"
+      className="arcade-well overflow-hidden flex flex-col select-none font-body bg-paper"
+    >
       {/* Top Toolbar */}
-      <div className="h-12 px-3 sm:px-4 border-b border-[#262F3E] bg-[#11151D] flex items-center justify-between gap-3 z-10 text-xs">
+      <div className="p-3 border-b-2 border-rule bg-paper-2 flex flex-wrap items-center justify-between gap-2.5 z-10 text-xs">
         {/* Search */}
-        <div className="flex items-center gap-2 px-2.5 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] w-48 sm:w-64">
-          <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+        <div className="relative flex-1 min-w-[180px] sm:max-w-xs">
+          <Search
+            className="h-3.5 w-3.5 text-accent absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
           <input
+            id="graph-node-search"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter lineage nodes..."
-            className="w-full bg-transparent text-xs text-slate-200 placeholder-slate-400 focus:outline-none"
+            aria-label="Filter lineage nodes"
+            placeholder="Filter lineage nodes…"
+            className="arcade-input w-full min-h-[36px] pl-9 pr-8 py-1.5 text-xs text-ink placeholder:text-muted"
           />
           {searchQuery && (
-            <button onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-white">
-              <X className="h-3 w-3" />
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear node filter"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
 
-        {/* Filter Badges */}
-        <div className="hidden lg:flex items-center gap-1 overflow-x-auto text-[10px]">
-          {['all', 'decision', 'evidence', 'assumption', 'risk', 'outcome'].map((type) => (
-            <button
-              key={type}
-              onClick={() => setActiveFilter(type)}
-              className={`px-2 py-0.5 rounded-[2px] uppercase tracking-wider transition-colors ${
-                activeFilter === type
-                  ? 'bg-amber-950/60 text-amber-300 border border-amber-800/80 font-bold'
-                  : 'bg-[#161B26] text-slate-400 hover:text-slate-200 border border-[#262F3E]'
-              }`}
-            >
-              {type}
-            </button>
+        {/* Entity Filter Controls: Select on narrow screens, button bar on lg+ */}
+        <select
+          id="graph-type-filter-select"
+          aria-label="Filter node type"
+          value={activeFilter}
+          onChange={(e) => setActiveFilter(e.target.value)}
+          className="lg:hidden arcade-input min-h-[36px] px-2.5 py-1.5 text-xs font-bold text-ink"
+        >
+          {FILTER_TYPES.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
           ))}
+        </select>
+
+        <div
+          role="group"
+          aria-label="Filter graph nodes by entity type"
+          className="hidden lg:flex items-center gap-1"
+        >
+          {FILTER_TYPES.map((t) => {
+            const isActive = activeFilter === t.value;
+            return (
+              <button
+                key={t.value}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setActiveFilter(t.value)}
+                className={`px-2.5 py-1 min-h-[32px] rounded-none border-2 text-xs font-bold whitespace-nowrap [transition:background-color_var(--dur-micro)_steps(1),color_var(--dur-micro)_steps(1)] focus-visible:outline-2 focus-visible:outline-focus ${isActive
+                  ? 'bg-accent text-accent-ink border-ink'
+                  : 'bg-paper border-rule text-ink-2 hover:text-ink hover:border-accent-2'
+                  }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
         </div>
 
         {/* Blast Radius Slider & Zoom Controls */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-between sm:justify-end">
           {/* Blast Radius Depth Slider */}
-          <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-[11px]">
-            <Sliders className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-            <span className="text-slate-400">Blast Depth:</span>
+          <div className="flex items-center gap-2 px-2.5 py-1 min-h-[36px] rounded-none bg-paper border-2 border-rule text-xs">
+            <Sliders className="h-3.5 w-3.5 text-accent shrink-0" aria-hidden="true" />
+            <label htmlFor="graph-blast-depth" className="text-ink-2 font-bold whitespace-nowrap">
+              Blast depth:
+            </label>
             <input
+              id="graph-blast-depth"
               type="range"
               min={1}
               max={6}
               value={blastDepth}
               onChange={(e) => setBlastDepth(Number(e.target.value))}
-              className="w-16 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-400"
+              className="w-20 cursor-pointer accent-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-focus"
               title="Downstream Propagation Depth"
             />
-            <span className="text-amber-400 font-bold text-xs">{blastDepth} hops</span>
+            <span className="text-accent-2 font-bold num whitespace-nowrap">
+              {blastDepth} hops
+            </span>
           </div>
 
           {/* Zoom Controls */}
-          <div className="flex items-center gap-1 bg-[#161B26] p-0.5 rounded-[2px] border border-[#262F3E]">
+          <div
+            role="group"
+            aria-label="Graph viewport zoom controls"
+            className="flex items-center gap-1 bg-paper p-0.5 min-h-[36px] rounded-none border-2 border-rule"
+          >
             <button
+              type="button"
               onClick={handleZoomIn}
-              className="p-1 rounded text-slate-400 hover:text-white hover:bg-[#1F2636] transition-colors"
+              aria-label="Zoom in"
               title="Zoom In"
+              className="arcade-motion-icon-btn min-h-[30px] min-w-[30px] flex items-center justify-center rounded-none text-ink-2 hover:text-ink hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-focus"
             >
-              <ZoomIn className="h-3.5 w-3.5" />
+              <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-            <span className="text-[10px] text-slate-400 px-1">{Math.round(zoom * 100)}%</span>
+            <span
+              data-testid="graph-zoom-value"
+              className="text-xs font-bold text-ink num px-1.5 min-w-[44px] text-center"
+            >
+              {Math.round(zoom * 100)}%
+            </span>
             <button
+              type="button"
               onClick={handleZoomOut}
-              className="p-1 rounded text-slate-400 hover:text-white hover:bg-[#1F2636] transition-colors"
+              aria-label="Zoom out"
               title="Zoom Out"
+              className="arcade-motion-icon-btn min-h-[30px] min-w-[30px] flex items-center justify-center rounded-none text-ink-2 hover:text-ink hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-focus"
             >
-              <ZoomOut className="h-3.5 w-3.5" />
+              <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={handleResetZoom}
-              className="p-1 rounded text-slate-400 hover:text-white hover:bg-[#1F2636] transition-colors"
+              aria-label="Reset view"
               title="Reset View"
+              className="arcade-motion-icon-btn min-h-[30px] min-w-[30px] flex items-center justify-center rounded-none text-ink-2 hover:text-accent-2 hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-focus"
             >
-              <Maximize2 className="h-3.5 w-3.5" />
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
       </div>
 
-      {/* SVG Canvas Area */}
-      <div
-        ref={containerRef}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        className="flex-1 relative cursor-grab active:cursor-grabbing overflow-hidden"
-      >
-        <svg
-          className="w-full h-full"
-          style={{
-            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-            transformOrigin: 'top left',
-            transition: isDragging ? 'none' : 'transform 0.1s ease-out',
-          }}
+      {/* Interactive SVG Stage + Responsive Inspector */}
+      <div className="relative flex flex-col lg:block">
+        <div
+          ref={containerRef}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          data-testid="graph-svg-viewport"
+          className="relative w-full h-[380px] sm:h-[460px] lg:h-[620px] bg-paper cursor-grab active:cursor-grabbing overflow-hidden"
         >
-          {/* Technical Blueprint Coordinate Grid */}
-          <defs>
-            <pattern id="forensicGrid" width="40" height="40" patternUnits="userSpaceOnUse">
-              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#161B26" strokeWidth="0.8" />
-              <circle cx="0" cy="0" r="1" fill="#262F3E" />
-            </pattern>
-            {/* Arrowhead marker for causal vectors */}
-            <marker
-              id="vectorArrow"
-              viewBox="0 0 10 10"
-              refX="18"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="#3B82F6" />
-            </marker>
-          </defs>
-          <rect width="1000%" height="1000%" fill="url(#forensicGrid)" />
-
-          {/* Render Causal Edges */}
-          {edges.map((edge) => {
-            const sourceNode = nodes.find((n) => n.id === edge.source);
-            const targetNode = nodes.find((n) => n.id === edge.target);
-            if (!sourceNode || !targetNode) return null;
-
-            const isConnectedToSelected =
-              selectedNode &&
-              (selectedNode.id === sourceNode.id || selectedNode.id === targetNode.id);
-
-            const isInBlastRadius =
-              blastRadiusNodes.has(sourceNode.id) && blastRadiusNodes.has(targetNode.id);
-
-            const strokeColor = isConnectedToSelected || isInBlastRadius
-              ? getEdgeColor(edge.type)
-              : '#1F2636';
-
-            return (
-              <g key={edge.id} className="transition-all duration-150">
-                <line
-                  x1={sourceNode.x + 90}
-                  y1={sourceNode.y + 35}
-                  x2={targetNode.x + 90}
-                  y2={targetNode.y + 35}
-                  stroke={strokeColor}
-                  strokeWidth={isConnectedToSelected ? 2.5 : isInBlastRadius ? 2 : 1}
-                  strokeDasharray={edge.type === 'contradicts' ? '4 3' : 'none'}
+          <svg
+            role="img"
+            aria-label="Causal decision lineage graph"
+            className="w-full h-full"
+            style={{
+              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+              transformOrigin: 'top left',
+              transition:
+                isDragging || prefersReducedMotion
+                  ? 'none'
+                  : 'transform var(--dur-fast) var(--ease-arcade)',
+            }}
+          >
+            <defs>
+              <pattern id="forensicGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path
+                  d="M 40 0 L 0 0 0 40"
+                  fill="none"
+                  stroke="var(--color-rule)"
+                  strokeWidth="0.75"
+                  strokeOpacity="0.55"
                 />
-                {edge.label && (
-                  <text
-                    x={(sourceNode.x + targetNode.x) / 2 + 90}
-                    y={(sourceNode.y + targetNode.y) / 2 + 28}
-                    fill={isConnectedToSelected ? strokeColor : '#475569'}
-                    fontSize="9"
-                    fontFamily="monospace"
-                    textAnchor="middle"
-                    className="font-bold uppercase tracking-wider"
-                  >
-                    {edge.label}
-                  </text>
-                )}
-              </g>
-            );
-          })}
+                <circle cx="0" cy="0" r="1.2" fill="var(--color-rule)" />
+              </pattern>
+            </defs>
+            <rect width="1000%" height="1000%" fill="url(#forensicGrid)" />
 
-          {/* Render Nodes */}
-          {filteredNodes.map((node) => {
-            const isSelected = selectedNode?.id === node.id;
-            const isInBlast = blastRadiusNodes.has(node.id);
-            const style = getNodeColor(node.type);
+            {/* Render Causal Edges */}
+            {edges.map((edge) => {
+              const sourceNode = nodes.find((n) => n.id === edge.source);
+              const targetNode = nodes.find((n) => n.id === edge.target);
+              if (!sourceNode || !targetNode) return null;
 
-            return (
-              <g
-                key={node.id}
-                transform={`translate(${node.x}, ${node.y})`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedNode(node);
-                }}
-                className="cursor-pointer group"
-              >
-                {/* Blast Radius Halo Indicator */}
-                {isInBlast && (
-                  <rect
-                    x="-4"
-                    y="-4"
-                    width="188"
-                    height="78"
-                    rx="4"
-                    fill="none"
-                    stroke={isSelected ? '#F59E0B' : '#3B82F6'}
-                    strokeWidth="1.5"
-                    strokeDasharray={isSelected ? 'none' : '3 3'}
-                    opacity={isSelected ? 1 : 0.6}
+              const isConnectedToSelected =
+                selectedNode &&
+                (selectedNode.id === sourceNode.id || selectedNode.id === targetNode.id);
+
+              const isInBlastRadius =
+                blastRadiusNodes.has(sourceNode.id) && blastRadiusNodes.has(targetNode.id);
+
+              const strokeColor =
+                isConnectedToSelected || isInBlastRadius
+                  ? getEdgeColor(edge.type)
+                  : 'var(--color-rule)';
+
+              return (
+                <g key={edge.id}>
+                  <line
+                    x1={sourceNode.x + 90}
+                    y1={sourceNode.y + 35}
+                    x2={targetNode.x + 90}
+                    y2={targetNode.y + 35}
+                    stroke={strokeColor}
+                    strokeWidth={isConnectedToSelected ? 2.5 : isInBlastRadius ? 2 : 1.25}
+                    strokeDasharray={edge.type === 'contradicts' ? '5 3' : 'none'}
+                    opacity={isConnectedToSelected || isInBlastRadius ? 1 : 0.65}
                   />
-                )}
+                  {edge.label && (
+                    <text
+                      x={(sourceNode.x + targetNode.x) / 2 + 90}
+                      y={(sourceNode.y + targetNode.y) / 2 + 27}
+                      fill={isConnectedToSelected ? strokeColor : 'var(--color-muted)'}
+                      fontSize="10"
+                      fontFamily="var(--font-body)"
+                      fontWeight="700"
+                      textAnchor="middle"
+                    >
+                      {edge.label}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
 
-                {/* Node Box */}
-                <rect
-                  width="180"
-                  height="70"
-                  rx="3"
-                  fill="#131720"
-                  stroke={isSelected ? '#F59E0B' : style.border}
-                  strokeWidth={isSelected ? 2 : 1}
-                  className="transition-colors"
-                />
+            {/* Render Nodes */}
+            {filteredNodes.map((node) => {
+              const isSelected = selectedNode?.id === node.id;
+              const isInBlast = blastRadiusNodes.has(node.id);
+              const style = getNodeColor(node.type);
 
-                {/* Left accent bar */}
-                <rect width="4" height="70" rx="1" fill={style.bg} />
-
-                {/* Type Badge Tag */}
-                <text
-                  x="14"
-                  y="20"
-                  fill={style.bg}
-                  fontSize="8.5"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                  letterSpacing="1"
+              return (
+                <g
+                  key={node.id}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${style.label}: ${node.label}`}
+                  aria-pressed={isSelected}
+                  transform={`translate(${node.x}, ${node.y})`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedNode(node);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedNode(node);
+                    }
+                  }}
+                  className="cursor-pointer focus:outline-none"
                 >
-                  [{style.label.toUpperCase()}]
-                </text>
+                  {/* Hard Acid Offset Accent when Selected */}
+                  {isSelected && (
+                    <rect
+                      x="4"
+                      y="4"
+                      width="180"
+                      height="70"
+                      rx="4"
+                      fill="var(--color-accent-2)"
+                    />
+                  )}
 
-                {/* Label */}
-                <text
-                  x="14"
-                  y="38"
-                  fill="#F8FAFC"
-                  fontSize="11"
-                  fontWeight="600"
-                  fontFamily="sans-serif"
-                >
-                  {node.label.length > 22 ? `${node.label.substring(0, 20)}...` : node.label}
-                </text>
+                  {/* Blast Radius Halo Indicator */}
+                  {isInBlast && !isSelected && (
+                    <rect
+                      x="-4"
+                      y="-4"
+                      width="188"
+                      height="78"
+                      rx="4"
+                      fill="none"
+                      stroke="var(--color-crt-c)"
+                      strokeWidth="1.5"
+                      strokeDasharray="4 3"
+                      opacity="0.8"
+                    />
+                  )}
 
-                {/* Subtitle / Metadata */}
-                {node.subtitle && (
-                  <text x="14" y="54" fill="#94A3B8" fontSize="8.5" fontFamily="monospace">
-                    {node.subtitle.length > 25 ? `${node.subtitle.substring(0, 23)}...` : node.subtitle}
+                  {/* Node Box */}
+                  <rect
+                    width="180"
+                    height="70"
+                    rx="4"
+                    fill="var(--color-paper-2)"
+                    stroke={isSelected ? 'var(--color-ink)' : style.border}
+                    strokeWidth={isSelected ? 2.2 : 1.5}
+                  />
+
+                  {/* Left accent bar */}
+                  <rect width="5" height="70" rx="1" fill={style.bg} />
+
+                  {/* Type Badge Tag */}
+                  <text
+                    x="14"
+                    y="20"
+                    fill={style.bg}
+                    fontSize="10"
+                    fontFamily="var(--font-body)"
+                    fontWeight="700"
+                  >
+                    {style.label}
                   </text>
-                )}
-              </g>
-            );
-          })}
-        </svg>
 
-        {/* Legend Overlay */}
-        <div className="absolute bottom-3 left-3 p-3 rounded-[3px] bg-[#11151D]/95 border border-[#262F3E] text-[10px] space-y-1.5 z-10 shadow-xl max-w-xs hidden sm:block">
-          <span className="font-bold text-slate-400 uppercase tracking-wider block">
-            Causal Lineage Vector Legend
-          </span>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-            <div className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-[2px] bg-[#F59E0B]" />
-              <span className="text-slate-300">Decision Record</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-[2px] bg-[#10B981]" />
-              <span className="text-slate-300">Empirical Proof</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-[2px] bg-[#FBBF24]" />
-              <span className="text-slate-300">Active Axiom</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-[2px] bg-[#F43F5E]" />
-              <span className="text-slate-300">Fault / Contradiction</span>
+                  {/* Label */}
+                  <text
+                    x="14"
+                    y="38"
+                    fill="var(--color-ink)"
+                    fontSize="12"
+                    fontWeight="700"
+                    fontFamily="var(--font-body)"
+                  >
+                    {node.label.length > 22 ? `${node.label.substring(0, 20)}…` : node.label}
+                  </text>
+
+                  {/* Subtitle / Metadata */}
+                  {node.subtitle && (
+                    <text
+                      x="14"
+                      y="55"
+                      fill="var(--color-muted)"
+                      fontSize="10"
+                      fontFamily="var(--font-body)"
+                    >
+                      {node.subtitle.length > 25 ? `${node.subtitle.substring(0, 23)}…` : node.subtitle}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+
+          {/* Floating Legend on Desktop / Tablet SVG corner */}
+          <div className="hidden lg:block absolute bottom-3 left-3 p-3 rounded-card bg-paper-2 border-2 border-rule text-xs space-y-2 z-10 max-w-xs">
+            <span className="font-bold text-ink block">
+              Causal lineage legend
+            </span>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-none bg-accent shrink-0" aria-hidden="true" />
+                <span className="text-ink-2">Decision</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-none bg-accent-2 shrink-0" aria-hidden="true" />
+                <span className="text-ink-2">Evidence</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-none bg-ink-2 shrink-0" aria-hidden="true" />
+                <span className="text-ink-2">Assumption</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-none bg-crt-r shrink-0" aria-hidden="true" />
+                <span className="text-ink-2">Contradiction</span>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Selected Node Details Drawer */}
+        {/* Compact In-Flow Legend for < lg Viewports */}
+        <div className="lg:hidden px-3.5 py-2.5 border-t-2 border-rule bg-paper-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+          <span className="font-bold text-muted">Legend:</span>
+          <span className="inline-flex items-center gap-1.5 text-ink-2">
+            <span className="h-2.5 w-2.5 bg-accent shrink-0" aria-hidden="true" /> Decision
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-ink-2">
+            <span className="h-2.5 w-2.5 bg-accent-2 shrink-0" aria-hidden="true" /> Evidence
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-ink-2">
+            <span className="h-2.5 w-2.5 bg-ink-2 shrink-0" aria-hidden="true" /> Assumption
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-ink-2">
+            <span className="h-2.5 w-2.5 bg-crt-r shrink-0" aria-hidden="true" /> Risk
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-ink-2">
+            <span className="h-2.5 w-2.5 bg-crt-c shrink-0" aria-hidden="true" /> Outcome
+          </span>
+        </div>
+
+        {/* Selected Node Details Inspector (Overlay on lg+, clean stacked panel below canvas on < lg) */}
         {selectedNode && (
-          <div className="absolute top-3 right-3 w-80 max-h-[92%] rounded-[4px] bg-[#131720]/95 border border-[#262F3E] shadow-2xl p-3.5 text-xs space-y-3 z-10 overflow-y-auto backdrop-blur">
-            <div className="flex items-start justify-between pb-2 border-b border-[#262F3E]">
-              <div>
-                <span className="text-[10px] uppercase text-amber-400 font-bold tracking-wider">
-                  [{selectedNode.type.toUpperCase()}] SPECIMEN
+          <aside
+            key={selectedNode.id}
+            aria-label="Selected graph entity details"
+            className="arcade-tab-panel border-t-2 border-rule lg:border-2 lg:border-ink lg:rounded-card bg-paper-2 lg:shadow-[var(--shadow-card)] lg:absolute lg:top-3 lg:right-3 lg:w-80 lg:max-h-[92%] p-4 text-xs space-y-3.5 z-10 overflow-y-auto"
+          >
+            <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-rule">
+              <div className="min-w-0">
+                <span className="text-xs text-accent font-bold block capitalize">
+                  {selectedNode.type} node
                 </span>
-                <h4 className="text-xs font-bold text-slate-100 font-sans mt-0.5">{selectedNode.label}</h4>
+                <h2 className="text-sm font-black text-ink tracking-[-0.02em] mt-0.5 leading-snug">
+                  {selectedNode.label}
+                </h2>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedNode(null)}
-                className="p-1 text-slate-400 hover:text-white"
+                aria-label="Close node details"
+                className="arcade-motion-icon-btn min-h-[32px] min-w-[32px] flex items-center justify-center rounded-none border border-rule bg-paper text-ink-2 hover:text-ink hover:border-accent-2 focus-visible:outline-2 focus-visible:outline-focus shrink-0"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
 
             {selectedNode.subtitle && (
-              <p className="text-[11px] text-slate-300 bg-[#161B26] p-2.5 rounded-[2px] border border-[#262F3E] leading-relaxed">
+              <p className="text-xs text-ink-2 bg-paper p-2.5 border-l-2 border-rule leading-relaxed">
                 {selectedNode.subtitle}
               </p>
             )}
 
             {/* Blast Radius Impact Metric */}
-            <div className="p-2.5 rounded-[2px] bg-[#161B26] border border-[#262F3E] space-y-1">
-              <span className="text-[10px] text-slate-400 uppercase font-bold block">
-                Blast Propagation Reach
+            <div className="p-2.5 bg-paper border-l-2 border-accent space-y-1">
+              <span className="text-xs text-muted font-bold block">
+                Blast propagation reach
               </span>
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-base font-bold text-amber-400">{blastRadiusNodes.size}</span>
-                <span className="text-slate-400 text-[10px]">nodes reachable within {blastDepth} hops</span>
+              <div className="flex items-baseline gap-1.5 num">
+                <span className="text-lg font-black text-accent">{blastRadiusNodes.size}</span>
+                <span className="text-ink-2 text-xs">
+                  nodes reachable within {blastDepth} hops
+                </span>
               </div>
             </div>
 
-            <div>
-              <span className="text-[10px] uppercase text-slate-400 block mb-1 font-bold">
-                Causal Relationships ({selectedNodeEdges.length})
+            <div className="space-y-2">
+              <span className="text-xs text-muted font-bold block">
+                Causal relationships ({selectedNodeEdges.length})
               </span>
-              <div className="space-y-1 max-h-36 overflow-y-auto">
+              <div className="divide-y divide-rule border border-rule bg-paper max-h-36 overflow-y-auto">
                 {selectedNodeEdges.map((edge) => {
                   const isSource = edge.source === selectedNode.id;
                   const otherNodeId = isSource ? edge.target : edge.source;
                   const otherNode = nodes.find((n) => n.id === otherNodeId);
 
                   return (
-                    <div
-                      key={edge.id}
-                      className="p-2 rounded-[2px] bg-[#161B26] border border-[#262F3E] flex items-center justify-between text-[10px]"
-                    >
-                      <div className="truncate">
-                        <span className="text-amber-400 mr-1 font-bold">
-                          {edge.label || edge.type} &rarr;
-                        </span>
-                        <span className="text-slate-200">{otherNode?.label}</span>
-                      </div>
+                    <div key={edge.id} className="p-2 text-xs truncate">
+                      <span className="text-accent mr-1.5 font-bold">
+                        {edge.label || edge.type} →
+                      </span>
+                      <span className="text-ink">{otherNode?.label}</span>
                     </div>
                   );
                 })}
               </div>
             </div>
 
-            <div className="pt-2 border-t border-[#262F3E]">
+            <div className="pt-2.5 pb-1.5 border-t border-rule">
               <Button
                 variant="outline"
                 size="sm"
-                className="w-full text-xs"
+                className="w-full min-h-[36px] text-xs"
+                disabled={!isRoutableEntity}
                 onClick={() => {
                   if (selectedNode.type === 'decision') {
                     router.push('/decisions');
@@ -499,12 +625,16 @@ export const GraphCanvas: React.FC = () => {
                   }
                 }}
               >
-                Inspect Primary Dossier &rarr;
+                {selectedNode.type === 'evidence'
+                  ? 'Inspect Empirical Evidence Vault'
+                  : selectedNode.type === 'decision'
+                    ? 'Inspect Decision Docket Folio'
+                    : 'Entity detail view in canvas'}
               </Button>
             </div>
-          </div>
+          </aside>
         )}
       </div>
-    </div>
+    </section>
   );
 };
