@@ -45,6 +45,7 @@
     "test:migration-guard": "tsx src/tests/verifyMigrationValidationWrapper.ts",
     "test:decision-status": "tsx src/tests/verifyDecisionStatusWorkflow.ts",
     "test:project-validation": "tsx src/tests/verifyProjectValidation.ts",
+    "test:ai-council-mock": "tsx src/tests/verifyAiCouncilMockIsolation.ts",
     "migrate:status": "tsx src/scripts/validateMigrationEnv.ts migrate status",
     "migrate:deploy": "tsx src/scripts/validateMigrationEnv.ts migrate deploy"
   },
