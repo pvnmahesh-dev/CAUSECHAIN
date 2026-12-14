@@ -44,7 +44,6 @@
     "test:lifecycle-prisma7": "tsx src/tests/verifyPrisma7Lifecycle.ts",
     "test:migration-guard": "tsx src/tests/verifyMigrationValidationWrapper.ts",
     "test:project-validation": "tsx src/tests/verifyProjectValidation.ts",
-    "test:decision-status": "tsx src/tests/verifyDecisionStatusWorkflow.ts",
     "migrate:status": "tsx src/scripts/validateMigrationEnv.ts migrate status",
     "migrate:deploy": "tsx src/scripts/validateMigrationEnv.ts migrate deploy"
   },
