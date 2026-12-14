@@ -104,6 +104,19 @@ router.patch(
   (req, res, next) => decisionController.update(req, res, next)
 );
 
+// Transition decision governance status (DRAFT <-> UNDER_REVIEW <-> APPROVED/CONTESTED/ARCHIVED)
+router.patch(
+  '/projects/:projectId/decisions/:id/status',
+  authenticate,
+  validateUuidParam('projectId'),
+  validateUuidParam('id'),
+  resolveDecisionProject(),
+  requireProjectAccess(),
+  requireCapability('PROJECT_READ'),
+  csrfGuard,
+  (req, res, next) => decisionController.updateStatus(req, res, next)
+);
+
 // List revision history for decision
 router.get(
   '/projects/:projectId/decisions/:id/revisions',

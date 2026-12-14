@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { projectController } from '../controllers/project.controller';
 import { authenticate } from '../middleware/authenticate';
 import { requireOwner } from '../middleware/authorizeProject';
+import { validateUuidParam } from '../middleware/validateParams';
 
 const router = Router();
 
@@ -23,6 +24,7 @@ router.post(
 router.post(
   '/projects/:projectId/transfer-ownership',
   authenticate,
+  validateUuidParam('projectId'),
   requireOwner(),
   (req, res, next) => projectController.transferOwnership(req, res, next)
 );

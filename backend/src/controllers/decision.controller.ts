@@ -23,7 +23,8 @@ import {
   RevisionNotFoundError,
   MissingParameterError,
 } from '../errors/validation.errors';
-import { ProjectAccessDeniedError } from '../errors/rbac.errors';
+import { ProjectAccessDeniedError, InsufficientCapabilityError } from '../errors/rbac.errors';
+import { ProjectCapability } from '../types/rbac';
 import {
   validateRequiredString,
   validateOptionalString,
@@ -32,6 +33,28 @@ import {
 import { cacheService, cacheKeyBuilder } from '../services/cache';
 import { realtimeService } from '../realtime/realtime.service';
 import { REALTIME_EVENT_TYPES } from '../realtime/realtime.types';
+
+export const ALLOWED_DECISION_STATUS_TRANSITIONS: Record<DecisionStatus, readonly DecisionStatus[]> = {
+  [DecisionStatus.DRAFT]: [DecisionStatus.UNDER_REVIEW, DecisionStatus.ARCHIVED],
+  [DecisionStatus.UNDER_REVIEW]: [
+    DecisionStatus.APPROVED,
+    DecisionStatus.CONTESTED,
+    DecisionStatus.DRAFT,
+    DecisionStatus.ARCHIVED,
+  ],
+  [DecisionStatus.CONTESTED]: [DecisionStatus.UNDER_REVIEW, DecisionStatus.ARCHIVED],
+  [DecisionStatus.APPROVED]: [DecisionStatus.CONTESTED, DecisionStatus.ARCHIVED],
+  [DecisionStatus.ARCHIVED]: [DecisionStatus.DRAFT],
+};
+
+export function getRequiredCapabilityForStatusTransition(
+  targetStatus: DecisionStatus
+): ProjectCapability {
+  if (targetStatus === DecisionStatus.APPROVED || targetStatus === DecisionStatus.ARCHIVED) {
+    return 'DECISION_APPROVE';
+  }
+  return 'DECISION_SUBMIT_REVIEW';
+}
 
 export class DecisionController {
   private repo: DecisionRepository;
@@ -822,6 +845,100 @@ export class DecisionController {
           },
           fieldDeltas,
           reasoningDiff,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /**
+   * Transition decision workflow status (DRAFT -> UNDER_REVIEW -> APPROVED/CONTESTED/ARCHIVED).
+   * Enforces valid transition edges, capability checks (DECISION_SUBMIT_REVIEW vs DECISION_APPROVE),
+   * and FOR UPDATE persistence via decisionRepository.updateStatus().
+   */
+  async updateStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const decisionId = req.params.id as string;
+
+      const rawStatus = req.body?.status;
+      if (rawStatus === undefined || rawStatus === null || String(rawStatus).trim() === '') {
+        throw new MissingParameterError('status');
+      }
+
+      const normalizedStatus = String(rawStatus).trim().toUpperCase().replace(/-/g, '_');
+      if (!Object.values(DecisionStatus).includes(normalizedStatus as DecisionStatus)) {
+        throw new InvalidParameterError(
+          'status',
+          `Invalid status '${rawStatus}'. Allowed values: ${Object.values(DecisionStatus).join(', ')}`
+        );
+      }
+      const targetStatus = normalizedStatus as DecisionStatus;
+
+      const decision =
+        req.resolvedDecision || (await this.repo.findById(decisionId, false));
+      if (!decision) {
+        throw new DecisionNotFoundError();
+      }
+
+      if (decision.projectId !== req.project!.id) {
+        throw new ProjectAccessDeniedError(
+          'Access denied: resource does not belong to the specified project.'
+        );
+      }
+
+      const currentStatus = decision.status as DecisionStatus;
+      if (currentStatus === targetStatus) {
+        throw new InvalidParameterError(
+          'status',
+          `Decision is already in '${currentStatus}' status.`
+        );
+      }
+
+      const allowedTargets = ALLOWED_DECISION_STATUS_TRANSITIONS[currentStatus] || [];
+      if (!allowedTargets.includes(targetStatus)) {
+        throw new InvalidParameterError(
+          'status',
+          `Transition from '${currentStatus}' to '${targetStatus}' is not permitted.`
+        );
+      }
+
+      const requiredCapability = getRequiredCapabilityForStatusTransition(targetStatus);
+      const userCapabilities = req.project!.capabilities || [];
+      if (!userCapabilities.includes(requiredCapability)) {
+        throw new InsufficientCapabilityError(requiredCapability, req.project!.memberRole);
+      }
+
+      const updatedDecision = await this.repo.updateStatus(decision.id, targetStatus);
+
+      try {
+        await cacheService.invalidateProject(decision.projectId);
+      } catch {
+        // Non-blocking if cache is unavailable
+      }
+
+      try {
+        await realtimeService.recordAndBroadcast(
+          decision.projectId,
+          REALTIME_EVENT_TYPES.DECISION_UPDATED,
+          {
+            id: updatedDecision.id,
+            code: updatedDecision.code,
+            previousStatus: currentStatus,
+            status: updatedDecision.status,
+            updatedBy: req.user!.id,
+          }
+        );
+      } catch {
+        // Non-blocking for HTTP response if realtime fails
+      }
+
+      res.status(200).json({
+        status: 'success',
+        statusCode: 200,
+        message: `Decision status transitioned from '${currentStatus}' to '${updatedDecision.status}'.`,
+        data: {
+          decision: updatedDecision,
         },
       });
     } catch (err) {
