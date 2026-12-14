@@ -3,11 +3,39 @@
 import React, { useState, useEffect } from 'react';
 import { DEMO_SCENARIOS } from '@/data/mockData';
 import { ScenarioAlternative } from '@/types';
-import { GitFork, CheckCircle, XCircle, Plus } from 'lucide-react';
+import { GitFork, CheckCircle, XCircle, Plus, ArrowRight, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/common/Button';
 import { Badge } from '@/components/common/Badge';
 import { Modal } from '@/components/common/Modal';
-import { fetchProjects, fetchDecisionsByProject, fetchDecisionScenarios, createScenario as apiCreateScenario } from '@/services/api';
+import {
+  fetchProjects,
+  fetchDecisionsByProject,
+  fetchDecisionScenarios,
+  createScenario as apiCreateScenario,
+} from '@/services/api';
+
+function getRecommendationMeta(level: ScenarioAlternative['recommendationLevel']) {
+  switch (level) {
+    case 'recommended':
+      return {
+        label: 'Recommended',
+        variant: 'emerald' as const,
+        scoreColor: 'text-accent-2',
+      };
+    case 'viable':
+      return {
+        label: 'Viable branch',
+        variant: 'ochre' as const,
+        scoreColor: 'text-accent',
+      };
+    default:
+      return {
+        label: 'Discouraged',
+        variant: 'crimson' as const,
+        scoreColor: 'text-crt-r',
+      };
+  }
+}
 
 export const ScenarioComparisonMatrix: React.FC = () => {
   const [scenarios, setScenarios] = useState<ScenarioAlternative[]>(DEMO_SCENARIOS);
@@ -51,6 +79,7 @@ export const ScenarioComparisonMatrix: React.FC = () => {
   }, []);
 
   const activeScenario = scenarios.find((s) => s.id === selectedScenarioId) || scenarios[0];
+  const activeMeta = getRecommendationMeta(activeScenario.recommendationLevel);
 
   const handleCreateScenario = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,268 +94,331 @@ export const ScenarioComparisonMatrix: React.FC = () => {
       estimatedCostChange: newScenarioCost || '-$50,000 / year',
       pros: ['Tailored to custom business criteria', 'Independent execution pipeline'],
       cons: ['Requires new custom integration test suite'],
-      recommendationLevel: 'viable',
+      recommendationLevel: 'viable' as const,
     };
 
     if (activeProjectId && activeDecisionId) {
+      setIsSubmitting(true);
       try {
-        setIsSubmitting(true);
         const created = await apiCreateScenario(activeProjectId, activeDecisionId, payload);
-        if (created) {
-          const formatted: ScenarioAlternative = {
-            id: created.id,
-            name: created.name,
-            description: created.description,
-            divergencePoint: created.divergencePoint,
-            impactScore: created.impactScore,
-            riskAssessment: created.riskAssessment,
-            estimatedCostChange: created.estimatedCostChange,
-            pros: created.pros || [],
-            cons: created.cons || [],
-            recommendationLevel: (created.recommendationLevel?.toLowerCase() || 'viable') as ScenarioAlternative['recommendationLevel'],
-          };
-          setScenarios([...scenarios, formatted]);
-          setSelectedScenarioId(formatted.id);
-          setIsModalOpen(false);
-          setNewScenarioName('');
-          setNewScenarioDesc('');
-          setNewScenarioCost('');
-          return;
-        }
+        const normalized: ScenarioAlternative = {
+          id: created?.id || `sc-${Date.now()}`,
+          name: created?.name || payload.name,
+          description: created?.description || payload.description,
+          divergencePoint: created?.divergencePoint || payload.divergencePoint,
+          impactScore: created?.impactScore ?? payload.impactScore,
+          riskAssessment: created?.riskAssessment || payload.riskAssessment,
+          estimatedCostChange: created?.estimatedCostChange || payload.estimatedCostChange,
+          pros: created?.pros ?? payload.pros,
+          cons: created?.cons ?? payload.cons,
+          recommendationLevel: (created?.recommendationLevel?.toLowerCase() || 'viable') as ScenarioAlternative['recommendationLevel'],
+        };
+        setScenarios((prev) => [...prev, normalized]);
+        setSelectedScenarioId(normalized.id);
+        setIsModalOpen(false);
+        setNewScenarioName('');
+        setNewScenarioDesc('');
+        setNewScenarioCost('');
+        return;
       } catch {
-        // Fallback to local state update below
+        // Fallback to local state if API fails
       } finally {
         setIsSubmitting(false);
       }
     }
 
-    const newScen: ScenarioAlternative = {
+    const newBranch: ScenarioAlternative = {
       id: `sc-${Date.now()}`,
       ...payload,
-      recommendationLevel: 'viable',
     };
-
-    setScenarios([...scenarios, newScen]);
-    setSelectedScenarioId(newScen.id);
+    setScenarios((prev) => [...prev, newBranch]);
+    setSelectedScenarioId(newBranch.id);
     setIsModalOpen(false);
     setNewScenarioName('');
     setNewScenarioDesc('');
     setNewScenarioCost('');
   };
 
-  const getRecommendationBadge = (level: ScenarioAlternative['recommendationLevel']) => {
-    switch (level) {
-      case 'recommended':
-        return <Badge variant="success" dot>[ RECOMMENDED ]</Badge>;
-      case 'viable':
-        return <Badge variant="ochre" dot>[ VIABLE BRANCH ]</Badge>;
-      case 'discouraged':
-        return <Badge variant="danger" dot>[ DISCOURAGED ]</Badge>;
-    }
-  };
-
   return (
-    <div className="space-y-5 font-mono">
-      {/* Top Selector & Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[2px] border border-[#262F3E] bg-[#131720]">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="font-mono text-xs uppercase text-amber-400 font-bold">
-              [ BASELINE ADR: DEC-104 // VECTOR STORE TOPOLOGY ]
+    <div className="space-y-5">
+      {/* Branch Pipeline Bar & Fork Action */}
+      <section aria-label="Simulation controls" className="arcade-well p-4 bg-paper-2">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+            <span className="bg-paper border border-ink px-2.5 py-1 font-bold text-ink">
+              Baseline DEC-104
             </span>
-            {isLiveSource ? (
-              <span className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-mono bg-emerald-950/60 border border-emerald-800/60 text-emerald-400 font-bold">
-                [ LIVE POSTGRESQL SCENARIOS ]
-              </span>
-            ) : (
-              <span className="px-1.5 py-0.5 rounded-[2px] text-[10px] font-mono bg-amber-950/60 border border-amber-800/60 text-amber-400 font-bold">
-                [ ARCHIVAL SPECIMEN SET ]
-              </span>
-            )}
+            <ArrowRight className="w-3.5 h-3.5 text-ink-3 shrink-0" aria-hidden="true" />
+            <span className="bg-paper-3 border border-rule px-2.5 py-1 text-ink-2 tabular-nums">
+              {scenarios.length} hypothetical forks
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-ink-3 shrink-0" aria-hidden="true" />
+            <span className="bg-paper-3 border border-rule px-2.5 py-1 text-ink truncate max-w-[260px]">
+              Active: {activeScenario.name}
+            </span>
+            <span className="text-ink-3 px-1">
+              {isLiveSource ? 'Live backend feed' : 'Archive simulation data'}
+            </span>
           </div>
-          <h3 className="text-sm font-bold text-white tracking-wider uppercase">
-            Counterfactual Branching Matrix
-          </h3>
-          <p className="text-[11px] text-slate-400 mt-0.5 font-sans">
-            Simulate alternative architectural trajectories, projected cost delta, and downstream blast radius.
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          size="sm"
-          icon={<Plus className="h-3.5 w-3.5" />}
-          onClick={() => setIsModalOpen(true)}
-        >
-          BRANCH NEW SCENARIO
-        </Button>
-      </div>
 
-      {/* Branching Tree Visualizer Strip */}
-      <div className="p-3 rounded-[2px] border border-[#262F3E] bg-[#0D0F14] text-[11px] text-slate-400 flex items-center justify-between overflow-x-auto">
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-amber-400 font-bold">[ ROOT: DEC-104 ]</span>
-          <span className="text-slate-600">──────┬──────</span>
-          <span className="text-slate-300 font-bold">[ {scenarios.length} HYPOTHETICAL FORKS ]</span>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={() => setIsModalOpen(true)}
+            className="shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Branch New Scenario</span>
+          </Button>
         </div>
-        <span className="text-[10px] text-slate-500 uppercase shrink-0">
-          [ DIVERGENCE DEPTH: LEVEL 01 // ORTHOGONAL FORK ]
-        </span>
-      </div>
+      </section>
 
-      {/* Scenario Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {scenarios.map((sc) => {
-          const isSelected = sc.id === selectedScenarioId;
-          return (
-            <div
-              key={sc.id}
-              onClick={() => setSelectedScenarioId(sc.id)}
-              className={`p-4 rounded-[2px] border transition-colors cursor-pointer flex flex-col justify-between ${
-                isSelected
-                  ? 'border-amber-400 bg-[#181F2B]'
-                  : 'border-[#262F3E] bg-[#131720] hover:border-[#3E4C63] hover:bg-[#161B26]'
-              }`}
-            >
-              <div className="space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <h4 className="text-xs font-bold text-white font-sans">
-                    {sc.name}
-                  </h4>
-                  {getRecommendationBadge(sc.recommendationLevel)}
+      {/* Scenario Selector Cards */}
+      <section aria-label="Counterfactual fork selector">
+        <div className="arcade-stagger grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+          {scenarios.map((scenario, idx) => {
+            const isSelected = scenario.id === activeScenario.id;
+            const meta = getRecommendationMeta(scenario.recommendationLevel);
+
+            return (
+              <button
+                key={scenario.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setSelectedScenarioId(scenario.id)}
+                className={`arcade-motion-card text-left p-4 cursor-pointer flex flex-col justify-between gap-3 ${
+                  isSelected
+                    ? 'bg-paper-3 border-2 border-ink border-t-4 border-t-accent shadow-[var(--shadow-card)]'
+                    : 'bg-paper-2 border-2 border-rule hover:border-ink hover:bg-paper-3'
+                }`}
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`font-mono text-[11px] font-bold px-2 py-0.5 border tabular-nums ${isSelected
+                        ? 'bg-accent text-accent-ink border-ink'
+                        : 'bg-paper text-ink-2 border-rule'
+                        }`}
+                    >
+                      Fork {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <Badge variant={meta.variant} dot={false}>
+                      {meta.label}
+                    </Badge>
+                  </div>
+
+                  <h3 className="text-base font-bold text-ink leading-snug">
+                    {scenario.name}
+                  </h3>
+
+                  <p className="text-xs text-ink-2 line-clamp-2 leading-relaxed">
+                    {scenario.description}
+                  </p>
                 </div>
 
-                <p className="text-[11px] text-slate-300 leading-relaxed font-sans line-clamp-3">
-                  {sc.description}
-                </p>
-
-                <div className="p-2 rounded-[2px] bg-[#0D0F14] border border-[#262F3E] text-[10px] font-mono text-amber-300">
-                  <span className="text-slate-500 uppercase">[ DIVERGENCE ]:</span> {sc.divergencePoint}
+                <div className="pt-2.5 border-t border-rule flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                  <span className="text-ink-2 truncate">{scenario.estimatedCostChange}</span>
+                  <span className={`font-bold shrink-0 ${meta.scoreColor}`}>
+                    Impact {scenario.impactScore}/100
+                  </span>
                 </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Selected Scenario Detail Dossier */}
+      <section
+        key={activeScenario.id}
+        aria-label="Selected scenario analysis"
+        className="arcade-well arcade-tab-panel overflow-hidden"
+      >
+        {/* Header Band */}
+        <div className="arcade-crt-grille bg-paper-3 border-b-2 border-rule p-5 sm:p-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="space-y-2.5 max-w-3xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 bg-paper border border-ink px-2 py-0.5 font-mono text-[11px] font-bold text-ink">
+                  <GitFork className="w-3.5 h-3.5 text-accent" />
+                  Selected counterfactual
+                </span>
+                <Badge variant={activeMeta.variant} dot={false}>
+                  {activeMeta.label}
+                </Badge>
+                <span className="inline-flex items-center bg-paper border border-rule px-2 py-0.5 font-mono text-[11px] text-ink-2 tabular-nums">
+                  Cost delta: {activeScenario.estimatedCostChange}
+                </span>
               </div>
 
-              <div className="pt-3 border-t border-[#262F3E] mt-3 flex items-center justify-between text-[11px] font-mono">
-                <span className="text-slate-500 uppercase">IMPACT QUOTIENT:</span>
-                <span className="font-bold text-amber-400">{sc.impactScore} / 100</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Detailed Side-by-Side Analysis of Selected Scenario */}
-      <div className="rounded-[2px] border border-[#262F3E] bg-[#131720] p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#262F3E] gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-[2px] bg-[#161B26] border border-[#262F3E] flex items-center justify-center text-amber-400 shrink-0">
-              <GitFork className="h-4 w-4" />
-            </div>
-            <div>
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+              <h2 className="font-display text-2xl sm:text-3xl text-ink leading-tight max-w-none">
                 {activeScenario.name}
-              </h4>
-              <span className="text-[11px] text-amber-400 font-mono font-bold">
-                [ COST DELTA: {activeScenario.estimatedCostChange} ]
-              </span>
+              </h2>
+
+              <p className="text-sm text-ink-2 leading-relaxed max-w-none">
+                {activeScenario.description}
+              </p>
+            </div>
+
+            {/* Silkscreen Impact Readout */}
+            <div className="shrink-0 bg-paper border-2 border-ink px-5 py-4 shadow-[4px_4px_0_var(--color-accent)] min-w-[172px]">
+              <div className="flex items-baseline gap-1.5">
+                <span className={`font-pixel text-[40px] leading-none tabular-nums ${activeMeta.scoreColor}`}>
+                  {activeScenario.impactScore}
+                </span>
+                <span className="font-mono text-xs text-ink-3 tabular-nums">/100</span>
+              </div>
+              <div className="mt-1.5 font-mono text-xs font-bold text-ink-2">
+                Projected impact score
+              </div>
             </div>
           </div>
-          {getRecommendationBadge(activeScenario.recommendationLevel)}
         </div>
 
-        {/* Risk Assessment */}
-        <div className="p-3.5 rounded-[2px] bg-[#0D0F14] border border-[#262F3E] space-y-1 text-xs">
-          <span className="text-slate-500 font-mono text-[10px] uppercase font-bold">
-            [ SIMULATED RISK ASSESSMENT &amp; SYSTEM FRICTION ]
-          </span>
-          <p className="text-slate-200 leading-relaxed font-sans">{activeScenario.riskAssessment}</p>
+        {/* Divergence Point & Risk Strip */}
+        <div className="bg-paper-2 border-b-2 border-rule grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-rule">
+          <div className="p-4 sm:p-5 space-y-1">
+            <div className="flex items-center gap-2 font-mono text-xs font-bold text-ink-2">
+              <GitFork className="w-3.5 h-3.5 text-accent shrink-0" />
+              <span>Divergence point</span>
+            </div>
+            <p className="text-sm text-ink font-medium">{activeScenario.divergencePoint}</p>
+          </div>
+
+          <div className="p-4 sm:p-5 space-y-1">
+            <div className="flex items-center gap-2 font-mono text-xs font-bold text-ink-2">
+              <ShieldAlert className="w-3.5 h-3.5 text-crt-r shrink-0" />
+              <span>Risk assessment</span>
+            </div>
+            <p className="text-sm text-ink font-medium">{activeScenario.riskAssessment}</p>
+          </div>
         </div>
 
-        {/* Pros & Cons Matrix */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-          <div className="p-3.5 rounded-[2px] bg-[#0D0F14] border border-emerald-900/60 space-y-2">
-            <span className="font-mono text-emerald-400 font-bold uppercase text-[10px]">
-              [ STRATEGIC ADVANTAGES ]
-            </span>
-            <ul className="space-y-1.5 text-slate-300 font-sans text-xs">
-              {activeScenario.pros.map((p, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <CheckCircle className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>{p}</span>
+        {/* Two-Player Matrix: Advantages vs Caveats */}
+        <div className="p-5 sm:p-6 bg-paper-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Strategic Advantages (Player 1 / Acid) */}
+          <div className="bg-paper-3 border-2 border-ink border-t-4 border-t-accent-2 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-rule">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-accent-2 shrink-0" />
+                <h3 className="font-mono text-xs font-bold text-accent-2">
+                  Strategic advantages
+                </h3>
+              </div>
+              <span className="font-mono text-[11px] text-ink-3 tabular-nums">
+                {activeScenario.pros.length} gains
+              </span>
+            </div>
+
+            <ul className="space-y-2.5 text-sm text-ink">
+              {activeScenario.pros.map((pro, idx) => (
+                <li key={idx} className="flex items-start gap-2.5 leading-relaxed">
+                  <span className="font-mono text-xs font-bold text-accent-2 mt-0.5 tabular-nums">
+                    +
+                  </span>
+                  <span>{pro}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="p-3.5 rounded-[2px] bg-[#0D0F14] border border-rose-900/60 space-y-2">
-            <span className="font-mono text-rose-400 font-bold uppercase text-[10px]">
-              [ TRADE-OFFS &amp; INQUEST CAVEATS ]
-            </span>
-            <ul className="space-y-1.5 text-slate-300 font-sans text-xs">
-              {activeScenario.cons.map((c, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <XCircle className="h-3.5 w-3.5 text-rose-400 shrink-0 mt-0.5" />
-                  <span>{c}</span>
+          {/* Trade-offs & Caveats (Player 2 / CRT-Red) */}
+          <div className="bg-paper-3 border-2 border-ink border-t-4 border-t-crt-r p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-rule">
+              <div className="flex items-center gap-2">
+                <XCircle className="w-4 h-4 text-crt-r shrink-0" />
+                <h3 className="font-mono text-xs font-bold text-crt-r">
+                  Trade-offs and caveats
+                </h3>
+              </div>
+              <span className="font-mono text-[11px] text-ink-3 tabular-nums">
+                {activeScenario.cons.length} caveats
+              </span>
+            </div>
+
+            <ul className="space-y-2.5 text-sm text-ink">
+              {activeScenario.cons.map((con, idx) => (
+                <li key={idx} className="flex items-start gap-2.5 leading-relaxed">
+                  <span className="font-mono text-xs font-bold text-crt-r mt-0.5 tabular-nums">
+                    -
+                  </span>
+                  <span>{con}</span>
                 </li>
               ))}
             </ul>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Create Scenario Modal */}
+      {/* Branch New Counterfactual Modal */}
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="BRANCH NEW COUNTERFACTUAL SCENARIO"
-        description="Fork DEC-104 into an exploratory branch to evaluate architectural alternatives."
-        maxWidth="lg"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setIsModalOpen(false)}>
-              CANCEL
-            </Button>
-            <Button variant="primary" onClick={handleCreateScenario} disabled={!newScenarioName.trim() || isSubmitting}>
-              {isSubmitting ? 'BRANCHING...' : 'SIMULATE FORK'}
-            </Button>
-          </>
-        }
+        title="Branch new counterfactual scenario"
       >
-        <form onSubmit={handleCreateScenario} className="space-y-3 text-xs font-mono">
-          <div>
-            <label className="block text-[11px] font-bold text-slate-300 mb-1 uppercase">
-              [ SCENARIO BRANCH IDENTIFIER ]
+        <form onSubmit={handleCreateScenario} className="space-y-4">
+          <p className="text-sm text-ink-2">
+            Define a hypothetical trajectory off root decision DEC-104 to simulate cost and risk deltas.
+          </p>
+          <div className="space-y-1.5">
+            <label htmlFor="scenario-name" className="block font-mono text-xs font-bold text-ink">
+              Scenario title
             </label>
             <input
+              id="scenario-name"
               type="text"
               required
+              placeholder="e.g. Edge Redis Ephemeral Branch"
               value={newScenarioName}
               onChange={(e) => setNewScenarioName(e.target.value)}
-              placeholder="e.g. Serverless ClickHouse Vector Indexing"
-              className="w-full px-3 py-2 rounded-[2px] bg-[#0D0F14] border border-[#262F3E] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+              className="arcade-input"
             />
           </div>
-          <div>
-            <label className="block text-[11px] font-bold text-slate-300 mb-1 uppercase">
-              [ ARCHITECTURAL DIVERGENCE SPECIFICATION ]
-            </label>
-            <textarea
-              rows={3}
-              value={newScenarioDesc}
-              onChange={(e) => setNewScenarioDesc(e.target.value)}
-              placeholder="Describe the counterfactual topology and divergence point."
-              className="w-full px-3 py-2 rounded-[2px] bg-[#0D0F14] border border-[#262F3E] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono resize-none"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-slate-300 mb-1 uppercase">
-              [ PROJECTED ANNUAL COST VARIANCE ]
+
+          <div className="space-y-1.5">
+            <label htmlFor="scenario-cost" className="block font-mono text-xs font-bold text-ink">
+              Estimated cost delta
             </label>
             <input
+              id="scenario-cost"
               type="text"
+              placeholder="e.g. -$180,000 / year"
               value={newScenarioCost}
               onChange={(e) => setNewScenarioCost(e.target.value)}
-              placeholder="e.g. -$80,000 / year"
-              className="w-full px-3 py-2 rounded-[2px] bg-[#0D0F14] border border-[#262F3E] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400 font-mono"
+              className="arcade-input"
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="scenario-desc" className="block font-mono text-xs font-bold text-ink">
+              Branch premise
+            </label>
+            <textarea
+              id="scenario-desc"
+              rows={3}
+              placeholder="Describe the architectural assumption or operational divergence..."
+              value={newScenarioDesc}
+              onChange={(e) => setNewScenarioDesc(e.target.value)}
+              className="arcade-input resize-y"
+            />
+          </div>
+
+          <div className="pt-4 border-t-2 border-rule flex items-center justify-end gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? 'Simulating...' : 'Simulate Fork'}
+            </Button>
           </div>
         </form>
       </Modal>

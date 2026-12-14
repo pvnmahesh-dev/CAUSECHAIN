@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 44" fill="none" role="img" aria-label="CAUSECHAIN logo">
+  <!-- Interlocking Causal Chain Symbol -->
+  <g transform="translate(2 2)">
+    <path
+      d="M 29.5 7.5 H 18.5 A 12.5 12.5 0 0 0 18.5 32.5 H 29.5"
+      stroke="#f85200"
+      stroke-width="5.5"
+      stroke-linecap="butt"
+    />
+    <path
+      d="M 34.5 7.5 H 45.5 A 12.5 12.5 0 0 1 45.5 32.5 H 34.5"
+      stroke="#d5e51b"
+      stroke-width="5.5"
+      stroke-linecap="butt"
+    />
+    <rect x="22" y="17.5" width="20" height="5" fill="#f2ecf5" />
+  </g>
+  <!-- CAUSECHAIN Wordmark -->
+  <text
+    x="78"
+    y="29"
+    fill="#f2ecf5"
+    font-family="'Bungee', 'Chivo', 'Arial Black', sans-serif"
+    font-size="22"
+    font-weight="700"
+    letter-spacing="1.5"
+  >
+    CAUSECHAIN
+  </text>
+</svg>

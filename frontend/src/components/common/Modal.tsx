@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { useAnimatedDisclosure } from '@/lib/motion/useAnimatedDisclosure';
 
 interface ModalProps {
   isOpen: boolean;
@@ -22,6 +23,8 @@ export const Modal: React.FC<ModalProps> = ({
   footer,
   maxWidth = 'lg',
 }) => {
+  const { shouldRender, isClosing } = useAnimatedDisclosure(isOpen);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -38,7 +41,7 @@ export const Modal: React.FC<ModalProps> = ({
     };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   const maxWidthMap = {
     sm: 'max-w-sm',
@@ -50,10 +53,15 @@ export const Modal: React.FC<ModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      className={`fixed inset-0 z-[var(--z-modal)] flex items-center justify-center p-4 ${
+        isClosing ? 'pointer-events-none' : ''
+      }`}
+    >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-[#0B0E14]/85 backdrop-blur-sm transition-opacity"
+        data-state={isClosing ? 'closing' : 'open'}
+        className="arcade-backdrop fixed inset-0 bg-shade/85"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -63,22 +71,24 @@ export const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className={`relative w-full ${maxWidthMap[maxWidth]} rounded-[2px] border border-[#1E2638] bg-[#12161F] text-slate-100 shadow-2xl shadow-black/90 flex flex-col max-h-[90vh] overflow-hidden`}
+        data-state={isClosing ? 'closing' : 'open'}
+        className={`arcade-modal-panel relative w-full ${maxWidthMap[maxWidth]} rounded-card border-2 border-ink bg-paper-2 text-ink shadow-[var(--shadow-card)] flex flex-col max-h-[90vh] overflow-hidden font-body`}
       >
         {/* Header */}
-        <div className="flex items-start justify-between p-4 sm:p-5 border-b border-[#1E2638] bg-[#161C28]">
-          <div>
-            <h2 id="modal-title" className="text-base font-bold tracking-tight text-slate-100">
+        <div className="flex items-start justify-between p-4 sm:p-5 border-b-2 border-rule bg-paper-3 arcade-crt-grille">
+          <div className="relative z-10 min-w-0 pr-3">
+            <h2 id="modal-title" className="text-lg font-black tracking-[-0.02em] leading-tight text-ink font-body">
               {title}
             </h2>
-            {description && <p className="text-[11px] text-slate-400 mt-0.5">{description}</p>}
+            {description && <p className="text-xs text-ink-2 mt-1 font-body">{description}</p>}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded text-slate-400 hover:text-white hover:bg-[#1F2738] transition-colors"
+            className="arcade-motion-icon-btn relative z-10 p-1.5 rounded-none border-2 border-rule bg-paper-2 text-ink-2 hover:text-ink hover:border-accent-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus shrink-0"
             aria-label="Close dialog"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -87,7 +97,7 @@ export const Modal: React.FC<ModalProps> = ({
 
         {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-2.5 p-3.5 border-t border-[#1E2638] bg-[#161C28]">
+          <div className="flex items-center justify-end gap-2.5 p-3.5 border-t-2 border-rule bg-paper-3">
             {footer}
           </div>
         )}

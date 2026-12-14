@@ -12,11 +12,11 @@ export const DemoDataBanner: React.FC<DemoDataBannerProps> = ({
 }) => {
   return (
     <div
-      className={`flex items-center gap-2.5 px-3 py-1.5 rounded-[3px] bg-[#131720] border border-[#262F3E] text-slate-300 text-xs ${className}`}
+      className={`arcade-crt-grille flex items-center gap-2.5 px-3.5 py-2 rounded-card bg-paper-2 border-2 border-rule text-ink-2 text-xs font-body ${className}`}
     >
-      <Terminal className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-      <span className="font-mono text-[11px] leading-relaxed">
-        <strong className="text-amber-400 font-bold uppercase tracking-wider mr-1.5">[FORENSIC TELEMETRY]</strong>
+      <Terminal className="h-4 w-4 shrink-0 text-accent relative z-10" aria-hidden="true" />
+      <span className="relative z-10 text-xs leading-relaxed">
+        <strong className="text-accent font-bold mr-1.5">Telemetry status:</strong>
         {message}
       </span>
     </div>

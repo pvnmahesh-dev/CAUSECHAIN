@@ -12,14 +12,7 @@ import { RiskDistributionChart } from '@/components/analytics/RiskDistributionCh
 import { Button } from '@/components/common/Button';
 import { getDecisionStats, getEvidenceStats } from '@/data/mockData';
 import { fetchProjects, fetchProjectAnalytics, ProjectAnalyticsSummaryResponse } from '@/services/api';
-import {
-  BarChart3,
-  Download,
-  Clock,
-  ShieldCheck,
-  TrendingUp,
-  AlertTriangle,
-} from 'lucide-react';
+import { Download, Clock, ShieldCheck, TrendingUp, AlertTriangle } from 'lucide-react';
 
 export default function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState('6m');
@@ -73,7 +66,11 @@ export default function AnalyticsPage() {
     : getEvidenceStats();
 
   const handleExport = (format: string) => {
-    setExportNotice(`Exported analytical dataset as ${format.toUpperCase()} (sample demonstration data).`);
+    setExportNotice(
+      `Exported analytical dataset as ${format.toUpperCase()} (${
+        isLive ? 'live telemetry' : 'sample demonstration data'
+      }).`
+    );
     setTimeout(() => setExportNotice(null), 4000);
   };
 
@@ -81,78 +78,91 @@ export default function AnalyticsPage() {
 
   return (
     <AppLayout>
-      <div className="space-y-5 font-mono">
+      <div className="space-y-5 font-body">
         {isLive ? (
-          <div className="flex items-center gap-2.5 p-3 rounded-[2px] bg-emerald-950/20 border border-emerald-500/30 text-emerald-300 text-xs font-mono">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-            <span><strong>LIVE TELEMETRY:</strong> Aggregating live decision metrics from PostgreSQL and evidence specimens from MongoDB.</span>
+          <div
+            role="status"
+            className="arcade-well px-4 py-2.5 border-2 border-accent-2 flex items-center gap-3 text-xs text-ink-2"
+          >
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-none bg-accent-2 shrink-0" />
+            <span>
+              <strong className="text-accent-2">Live telemetry:</strong> Aggregating live decision metrics from PostgreSQL and evidence specimens from MongoDB.
+            </span>
           </div>
         ) : (
-          <DemoDataBanner message="Sample Analytical Dataset: Live API offline or unauthenticated. Displaying reference analytical projections." />
+          <DemoDataBanner message="Sample analytical dataset: live API offline or unauthenticated. Displaying reference analytical projections." />
         )}
 
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[2px] bg-[#12161F] border border-[#1E2638]">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-[2px] bg-[#161C28] border border-[#1E2638] text-amber-400 flex items-center justify-center shrink-0">
-              <BarChart3 className="h-5 w-5" />
+        {/* Arcade Analytics Masthead */}
+        <section
+          aria-labelledby="analytics-heading"
+          className="arcade-well arcade-crt-grille p-4 sm:p-5 bg-paper-2 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        >
+          <div className="relative z-10 min-w-0">
+            <div className="flex flex-wrap items-baseline gap-3">
+              <h1
+                id="analytics-heading"
+                className="arcade-rgb-split text-2xl sm:text-[2.074rem] leading-[1.02] text-ink"
+              >
+                Causal Analytics
+              </h1>
+              <span className="text-xs font-bold px-2 py-0.5 rounded-none bg-paper border border-rule text-accent-2 whitespace-nowrap">
+                Portfolio telemetry
+              </span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-white tracking-tight uppercase">
-                  Causal Analytics
-                </h1>
-                <span className="text-[10px] font-mono font-bold text-amber-400 border border-amber-500/30 px-1.5 py-0.5 rounded-[2px] bg-amber-950/20">
-                  PORTFOLIO TELEMETRY
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400 font-mono">
-                Quantitative Inquest Insights: Decision Velocity, Evidence Coverage &amp; Axiomatic Drift
-              </p>
-            </div>
+            <p className="text-sm text-ink-2 mt-1.5 max-w-2xl">
+              Quantitative inquest insights: decision velocity, evidence coverage, and axiomatic drift.
+            </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
             <select
+              id="analytics-timerange-select"
+              aria-label="Analytics time range"
               value={timeRange}
               onChange={(e) => setTimeRange(e.target.value)}
-              className="px-2.5 py-1.5 rounded-[2px] bg-[#0E1118] border border-[#1E2638] text-xs text-slate-200 focus:outline-none focus:border-amber-400 font-mono"
+              className="arcade-input min-h-[36px] px-2.5 py-1.5 text-xs font-bold text-ink"
             >
-              <option value="1m">LAST MONTH</option>
-              <option value="3m">LAST QUARTER</option>
-              <option value="6m">LAST 6 MONTHS</option>
-              <option value="1y">LAST YEAR</option>
+              <option value="1m">Last month</option>
+              <option value="3m">Last quarter</option>
+              <option value="6m">Last 6 months</option>
+              <option value="1y">Last year</option>
             </select>
 
             <Button
               variant="outline"
               size="sm"
+              className="min-h-[36px]"
               icon={<Download className="h-3.5 w-3.5" />}
               onClick={() => handleExport('csv')}
             >
-              EXPORT CSV
+              Export CSV
             </Button>
             <Button
               variant="primary"
               size="sm"
+              className="min-h-[36px]"
               icon={<Download className="h-3.5 w-3.5" />}
               onClick={() => handleExport('pdf')}
             >
-              EXPORT PDF
+              Export PDF
             </Button>
           </div>
-        </div>
+        </section>
 
         {exportNotice && (
-          <div className="p-3 rounded-[2px] bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 font-mono text-xs">
-            [ EXPORT ]: {exportNotice}
+          <div
+            role="status"
+            className="arcade-well arcade-notice p-3 border-2 border-accent-2 text-accent-2 text-xs font-bold"
+          >
+            Export notice: {exportNotice}
           </div>
         )}
 
         {/* Metric Cards Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="arcade-stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           <MetricCard
-            title="Total Decision Portfolio"
+            title="Total decision portfolio"
             value={decStats.total.toString()}
             change="+24% YoY"
             changeType="positive"
@@ -161,7 +171,7 @@ export default function AnalyticsPage() {
             accentColor="amber"
           />
           <MetricCard
-            title="Review Turnaround"
+            title="Review turnaround"
             value="2.8 Days"
             change="-1.2 days"
             changeType="positive"
@@ -170,7 +180,7 @@ export default function AnalyticsPage() {
             accentColor="emerald"
           />
           <MetricCard
-            title="Average Risk Rating"
+            title="Average risk rating"
             value={`${decStats.avgRiskScore} / 100`}
             change="Low-Moderate"
             changeType="positive"
@@ -179,7 +189,7 @@ export default function AnalyticsPage() {
             accentColor="emerald"
           />
           <MetricCard
-            title="Untested Assumptions"
+            title="Untested assumptions"
             value={`${decStats.totalAssumptions} Items`}
             change="Under telemetry"
             changeType="neutral"
@@ -190,23 +200,27 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Trend & Status Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+          <div className="lg:col-span-2 min-w-0">
             <DecisionActivityTimeline />
           </div>
-          <div>
+          <div className="min-w-0">
             <StatusDistributionChart />
           </div>
         </div>
 
         {/* Category & Risk Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <CategoryBarChart />
-          <RiskDistributionChart />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+          <div className="min-w-0">
+            <CategoryBarChart />
+          </div>
+          <div className="min-w-0">
+            <RiskDistributionChart />
+          </div>
         </div>
 
         {/* Evidence Verification Breakdown */}
-        <div>
+        <div className="min-w-0">
           <EvidenceCoverageChart />
         </div>
       </div>
