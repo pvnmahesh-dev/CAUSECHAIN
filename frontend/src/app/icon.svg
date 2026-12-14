@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" fill="#0f0415" />
+  <rect x="2" y="2" width="60" height="60" stroke="#f2ecf5" stroke-width="3" />
+  <rect x="5" y="59" width="59" height="5" fill="#d5e51b" />
+  <g transform="translate(6 14.5) scale(0.8125)">
+    <path
+      d="M 29.5 7.5 H 18.5 A 12.5 12.5 0 0 0 18.5 32.5 H 29.5"
+      stroke="#f85200"
+      stroke-width="6"
+      stroke-linecap="butt"
+    />
+    <path
+      d="M 34.5 7.5 H 45.5 A 12.5 12.5 0 0 1 45.5 32.5 H 34.5"
+      stroke="#d5e51b"
+      stroke-width="6"
+      stroke-linecap="butt"
+    />
+    <rect x="21.5" y="17.25" width="21" height="5.5" fill="#f2ecf5" />
+  </g>
+</svg>

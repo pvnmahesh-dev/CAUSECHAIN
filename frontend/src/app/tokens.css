@@ -1,0 +1,134 @@
+@theme static {
+  /* Official Hallmark Arcade (Ember) Palette */
+  --color-paper: oklch(14% 0.04 312);
+  --color-paper-2: oklch(18.5% 0.042 312);
+  --color-paper-3: oklch(23% 0.045 312);
+  --color-ink: oklch(95% 0.014 315);
+  --color-ink-2: oklch(87% 0.018 315);
+  --color-muted: oklch(71% 0.024 315);
+  --color-rule: oklch(34% 0.05 312);
+  --color-accent: oklch(66% 0.215 40);
+  --color-accent-2: oklch(88% 0.195 115);
+  --color-accent-ink: oklch(14% 0.04 312);
+  --color-focus: oklch(88% 0.195 115);
+
+  /* Official CRT Grille & Shade Tokens */
+  --color-crt-r: oklch(63% 0.24 25);
+  --color-crt-g: oklch(80% 0.25 140);
+  --color-crt-b: oklch(60% 0.24 265);
+  --color-crt-c: oklch(78% 0.14 200);
+  --color-shade: oklch(8% 0.02 315);
+
+  /* Semantic Status Roles derived strictly from Arcade Palette */
+  --color-error: var(--color-crt-r);
+  --color-success: var(--color-accent-2);
+  --color-warning: var(--color-accent);
+  --color-info: var(--color-crt-c);
+
+  /* Official Arcade Typography (Self-hosted via next/font/google) */
+  --font-display: var(--font-bungee), "Bungee", "Impact", sans-serif;
+  --font-body: var(--font-chivo), "Chivo", ui-sans-serif, sans-serif;
+  --font-outlier: var(--font-silkscreen), "Silkscreen", monospace;
+
+  /* App-Screen Fixed Type Scale (1.2 ratio + 40px+ figure minimum) */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.728rem;
+  --text-3xl: 2.074rem;
+  --text-display-s: 2.5rem;
+  --text-display: clamp(2.5rem, 4.5vw, 4.25rem);
+  --text-section: 1.44rem;
+  --text-title: 1.2rem;
+  --text-lead: 1rem;
+  --tracking-display: 0;
+
+  /* Official Arcade Shape & Hard Offset Shadow */
+  --radius-card: 4px;
+  --radius-pill: 0;
+  --shadow-card: 6px 6px 0 var(--color-accent-2);
+
+  /* Motion Easings */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-arcade: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-press: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Official Arcade Rule & Display Weight Tokens */
+  --rule-hair: 1px;
+  --rule-bar: 2px;
+  --display-weight: 400;
+
+  /* Texture Budget (texture.md § 4 — CRT Scanline) */
+  --scanline: oklch(from var(--color-ink) l c h / 0.06);
+  --texture-opacity: 0.06;
+
+  /* Spacing Scale */
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+
+  /* Motion Durations & Spatial Offsets */
+  --dur-micro: 120ms;
+  --dur-fast: 140ms;
+  --dur-std: 220ms;
+  --dur-short: 220ms;
+  --dur-panel: 260ms;
+  --dur-exit: 130ms;
+  --dur-enter: 320ms;
+  --dur-stagger: 45ms;
+  --dur-long: 420ms;
+  --lift-hover: -2px;
+  --press-depth: 3px;
+
+  /* Layout Measure & Gutters */
+  --container: 1440px;
+  --gutter: 64px;
+  --gap-columns: 32px;
+  --section-gap-s: 120px;
+  --section-gap: 144px;
+  --section-gap-l: 176px;
+
+  /* Z-Index Scale */
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+}
+
+@media (max-width: 60rem) {
+  :root {
+    --gutter: 24px;
+    --section-gap-s: 80px;
+    --section-gap: 96px;
+    --section-gap-l: 120px;
+  }
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --gutter: 16px;
+    --section-gap-s: 56px;
+    --section-gap: 72px;
+    --section-gap-l: 96px;
+    --gap-columns: 16px;
+  }
+}

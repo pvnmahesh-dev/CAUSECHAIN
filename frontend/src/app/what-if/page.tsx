@@ -5,54 +5,54 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { ScenarioComparisonMatrix } from '@/components/whatif/ScenarioComparisonMatrix';
 import { GitFork, Activity } from 'lucide-react';
 
-export default function WhatIfLabPage() {
+export default function WhatIfPage() {
   return (
     <AppLayout>
-      <div className="space-y-5 font-mono">
+      <div className="space-y-6 pb-8">
         {/* Archival Simulation Telemetry Banner */}
-        <div className="p-3 rounded-[2px] border border-amber-500/30 bg-amber-950/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-amber-300">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
+        <div className="bg-paper-3 border-2 border-rule px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-ink-2">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-block w-2 h-2 bg-accent-2 border border-ink shrink-0" aria-hidden="true" />
             <span>
-              <strong>COUNTERFACTUAL SIMULATION ENGINE:</strong> Simulating hypothetical architectural branches and downstream causal divergence.
+              Counterfactual simulation engine: Simulating hypothetical architectural branches and downstream causal divergence.
             </span>
           </div>
-          <span className="text-[10px] text-slate-400 font-mono">
-            [ MONTE CARLO DELTA v2.4 ]
-          </span>
+          <span className="text-ink-3">Monte Carlo delta v2.4</span>
         </div>
 
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-[2px] bg-[#131720] border border-[#262F3E]">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-amber-400 flex items-center justify-center shrink-0">
-              <GitFork className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-white tracking-tight uppercase">
-                  What-If Counterfactual Lab
-                </h1>
-                <span className="text-[10px] font-mono font-bold text-amber-400 border border-amber-500/30 px-1.5 py-0.5 rounded-[2px] bg-amber-950/20">
-                  SCENARIO SANDBOX
+        {/* Masthead */}
+        <header className="arcade-well arcade-crt-grille p-5 sm:p-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 bg-paper border border-ink px-2 py-0.5 text-[11px] font-mono font-bold text-ink">
+                  <GitFork className="w-3.5 h-3.5 text-accent" />
+                  Scenario sandbox
+                </span>
+                <span className="inline-flex items-center bg-paper-3 border border-rule px-2 py-0.5 text-[11px] font-mono text-ink-2">
+                  Root DEC-104
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 font-mono">
-                Counterfactual Simulation Engine Exploring Alternative Decision Trajectories, Divergence Points &amp; Friction Deltas
+              <h1 className="font-display text-3xl sm:text-4xl text-ink arcade-rgb-split leading-none">
+                What-If Lab
+              </h1>
+              <p className="text-sm text-ink-2 max-w-2xl">
+                Counterfactual simulation engine exploring alternative decision trajectories, divergence points, and friction deltas.
               </p>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 text-xs font-mono text-emerald-400 bg-[#0D0F14] px-3 py-1.5 rounded-[2px] border border-[#262F3E]">
-            <Activity className="h-3.5 w-3.5 text-emerald-400 animate-pulse" />
-            <span>[ SIMULATOR: READY ]</span>
+            <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto shrink-0">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-paper border-2 border-ink font-mono text-xs font-bold text-accent-2 whitespace-nowrap">
+                <Activity className="w-3.5 h-3.5 shrink-0" />
+                <span>Simulator ready</span>
+              </div>
+            </div>
           </div>
-        </div>
+        </header>
 
-        {/* Comparison Matrix & Interactive Branching */}
+        {/* Matrix Section */}
         <ScenarioComparisonMatrix />
       </div>
     </AppLayout>
   );
 }
-

@@ -89,7 +89,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
       description="Create a bounded system context to isolate decision graphs, empirical evidence, and blast radius modeling."
       maxWidth="lg"
       footer={
-        <div className="flex items-center justify-end gap-2 font-mono text-xs">
+        <div className="flex items-center justify-end gap-2.5 font-body text-xs">
           <Button variant="outline" size="sm" onClick={onClose} type="button" disabled={isSubmitting}>
             Cancel
           </Button>
@@ -101,72 +101,80 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             type="submit"
             icon={isSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : undefined}
           >
-            {isSubmitting ? 'Initializing...' : 'Initialize Workspace'}
+            {isSubmitting ? 'Initializing…' : 'Initialize Workspace'}
           </Button>
         </div>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4 font-mono text-xs">
+      <form onSubmit={handleSubmit} className="space-y-4 font-body text-sm">
         {errorMessage && (
-          <div className="flex items-center gap-2 p-2.5 rounded-[3px] bg-rose-950/40 border border-rose-800 text-rose-300 text-xs">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400" />
+          <div
+            role="alert"
+            className="flex items-center gap-2 p-3 rounded-none bg-paper border-2 border-crt-r text-crt-r text-xs font-bold"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{errorMessage}</span>
           </div>
         )}
+
         <div>
-          <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
-            Workspace Name <span className="text-amber-400">*</span>
+          <label htmlFor="project-name-input" className="block text-xs font-bold text-ink mb-1.5">
+            Workspace name <span className="text-accent">*</span>
           </label>
           <input
+            id="project-name-input"
             type="text"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Ingress Gateway &amp; Zero-Trust Mesh"
-            className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-400 text-xs"
+            placeholder="e.g. Ingress Gateway & Zero-Trust Mesh"
+            className="arcade-input w-full px-3 py-2 text-sm min-h-[38px] placeholder:text-muted"
           />
         </div>
 
         <div>
-          <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
-            Bounded Context Domain
+          <label htmlFor="project-category-select" className="block text-xs font-bold text-ink mb-1.5">
+            Bounded context domain
           </label>
           <select
+            id="project-category-select"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 focus:outline-none focus:border-amber-400 text-xs"
+            className="arcade-input w-full px-3 py-2 text-sm min-h-[38px]"
           >
-            <option value="Architecture &amp; Infrastructure">Architecture &amp; Infrastructure</option>
-            <option value="Database &amp; Storage">Database &amp; Storage</option>
-            <option value="Security &amp; Auth">Security &amp; Auth</option>
+            <option value="Architecture & Infrastructure">Architecture &amp; Infrastructure</option>
+            <option value="Database & Storage">Database &amp; Storage</option>
+            <option value="Security & Auth">Security &amp; Auth</option>
             <option value="AI Platform">AI Platform</option>
             <option value="Data Pipeline">Data Pipeline</option>
           </select>
         </div>
 
         <div>
-          <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
-            System Scope Description
+          <label htmlFor="project-description-input" className="block text-xs font-bold text-ink mb-1.5">
+            System scope description
           </label>
           <textarea
+            id="project-description-input"
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe the architectural boundaries, microservices, and operational domain covered by this workspace..."
-            className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-400 text-xs leading-relaxed"
+            className="arcade-input w-full px-3 py-2 text-sm leading-relaxed placeholder:text-muted"
           />
         </div>
 
         <div>
-          <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">
-            Technology Boundary Tags (comma-separated)
+          <label htmlFor="project-tags-input" className="block text-xs font-bold text-ink mb-1.5">
+            Technology boundary tags (comma-separated)
           </label>
           <input
+            id="project-tags-input"
             type="text"
             value={tagsInput}
             onChange={(e) => setTagsInput(e.target.value)}
             placeholder="PostgreSQL, Envoy, Redis, Kafka"
-            className="w-full px-3 py-2 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-400 text-xs"
+            className="arcade-input w-full px-3 py-2 text-sm min-h-[38px] placeholder:text-muted"
           />
         </div>
       </form>

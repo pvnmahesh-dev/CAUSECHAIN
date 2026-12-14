@@ -10,23 +10,22 @@ import { CreateDecisionModal } from '@/components/decisions/CreateDecisionModal'
 import { DecisionDetailDrawer } from '@/components/decisions/DecisionDetailDrawer';
 import { DEMO_DECISIONS } from '@/data/mockData';
 import { Decision, DecisionStatus } from '@/types';
-import {
-  Search,
-  Plus,
-  ChevronRight,
-  GitPullRequestDraft,
-} from 'lucide-react';
+import { Search, Plus, ChevronRight } from 'lucide-react';
 import { fetchProjects, fetchDecisionsByProject } from '@/services/api';
 
 function DecisionsContent() {
   const searchParams = useSearchParams();
   const initialSelectedId = searchParams.get('selected');
+  const projectParam = searchParams.get('project');
   const shouldOpenCreate = searchParams.get('create') === 'true';
 
   const [decisions, setDecisions] = useState<Decision[]>(DEMO_DECISIONS);
   const [selectedDecision, setSelectedDecision] = useState<Decision | null>(() => {
     if (initialSelectedId) {
       return DEMO_DECISIONS.find((d) => d.id === initialSelectedId) || DEMO_DECISIONS[0];
+    }
+    if (projectParam) {
+      return DEMO_DECISIONS.find((d) => d.projectId === projectParam) || DEMO_DECISIONS[0];
     }
     return DEMO_DECISIONS[0];
   });
@@ -44,7 +43,11 @@ function DecisionsContent() {
       try {
         const projects = await fetchProjects();
         if (projects && projects.length > 0) {
-          const res = await fetchDecisionsByProject(projects[0].id);
+          const targetProjectId =
+            projectParam && projects.some((p) => p.id === projectParam)
+              ? projectParam
+              : projects[0].id;
+          const res = await fetchDecisionsByProject(targetProjectId);
           if (isMounted && res.decisions && res.decisions.length > 0) {
             setDecisions(res.decisions);
             if (!initialSelectedId) {
@@ -61,7 +64,7 @@ function DecisionsContent() {
     return () => {
       isMounted = false;
     };
-  }, [initialSelectedId]);
+  }, [initialSelectedId, projectParam]);
 
   const tabs = [
     { id: 'all', label: 'All Records', count: decisions.length },
@@ -134,34 +137,40 @@ function DecisionsContent() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5 font-body">
       {/* Telemetry Status Strip */}
       {isLiveSource ? (
-        <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-[3px] bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 text-xs font-mono">
-          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+        <div
+          role="status"
+          className="arcade-well flex items-center gap-3 px-4 py-2.5 border-2 border-accent-2 text-xs text-ink-2"
+        >
+          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-none bg-accent-2 shrink-0" />
           <span>
-            <strong>LIVE DOCKET:</strong> Serving Architectural Decision Records directly from PostgreSQL workspace database.
+            <strong className="text-accent-2">Live docket:</strong> Serving Architectural Decision Records directly from PostgreSQL workspace database.
           </span>
         </div>
       ) : (
         <DemoDataBanner message="Viewing curated architectural decision records. Live database synchronization active." />
       )}
 
-      {/* Header & Primary Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-[#262F3E]">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="h-6 w-6 rounded-[2px] bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">
-              <GitPullRequestDraft className="h-3.5 w-3.5" />
-            </div>
-            <h1 className="text-xl font-bold text-white tracking-tight font-sans">
-              Architectural Decision Records
+      {/* Arcade Docket Masthead */}
+      <section
+        aria-labelledby="decisions-heading"
+        className="arcade-well arcade-crt-grille p-4 sm:p-5 bg-paper-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div className="relative z-10 min-w-0">
+          <div className="flex flex-wrap items-baseline gap-3">
+            <h1
+              id="decisions-heading"
+              className="arcade-rgb-split text-2xl sm:text-[2.074rem] leading-[1.02] text-ink"
+            >
+              Decision Docket
             </h1>
-            <span className="text-xs font-mono text-slate-400">
-              ({decisions.length} Active Records)
+            <span className="text-xs font-bold num px-2 py-0.5 rounded-none bg-paper border border-rule text-accent-2 whitespace-nowrap">
+              {decisions.length} records
             </span>
           </div>
-          <p className="text-xs text-slate-400 mt-0.5 font-mono">
+          <p className="text-sm text-ink-2 mt-1.5 max-w-2xl">
             Immutable log of architectural hypotheses, empirical rationale, axioms, and blast radius.
           </p>
         </div>
@@ -169,35 +178,43 @@ function DecisionsContent() {
         <Button
           variant="ochre"
           size="sm"
+          className="relative z-10 min-h-[36px] shrink-0 self-start sm:self-auto"
           icon={<Plus className="h-3.5 w-3.5" />}
           onClick={() => setIsCreateOpen(true)}
         >
           Draft ADR
         </Button>
-      </div>
+      </section>
 
-      {/* Filter Ribbon & Docket Tabs */}
-      <div className="p-3 rounded-[3px] border border-[#262F3E] bg-[#131720] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 font-mono text-xs">
+      {/* Filter Ribbon & Status Tabs */}
+      <div className="arcade-well p-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3 text-xs">
         {/* Status Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <div
+          role="tablist"
+          aria-label="Filter decisions by status"
+          className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] whitespace-nowrap transition-colors ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-none whitespace-nowrap border-2 [transition:background-color_var(--dur-micro)_steps(1),color_var(--dur-micro)_steps(1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                   isActive
-                    ? 'bg-amber-950/40 text-amber-300 border border-amber-800/80 font-bold'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-[#161B26]'
+                    ? 'bg-accent text-accent-ink border-ink font-bold'
+                    : 'bg-paper border-rule text-ink-2 hover:text-ink hover:border-accent-2 font-bold'
                 }`}
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[10px] px-1 py-0.2 rounded-[2px] ${
+                  className={`text-xs px-1.5 py-0.2 rounded-none num border ${
                     isActive
-                      ? 'bg-amber-400 text-slate-950 font-bold'
-                      : 'bg-[#181E29] text-slate-400'
+                      ? 'bg-paper text-accent-2 border-ink font-bold'
+                      : 'bg-paper-2 text-ink-2 border-rule'
                   }`}
                 >
                   {tab.count}
@@ -207,23 +224,30 @@ function DecisionsContent() {
           })}
         </div>
 
-        {/* Search & Sort Controls */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] w-full sm:w-60">
-            <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+        {/* Search, Domain & Sort Controls */}
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="relative w-full sm:w-64">
+            <Search
+              className="h-3.5 w-3.5 text-accent absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
             <input
+              id="decisions-search-input"
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter by code or title..."
-              className="w-full bg-transparent text-xs text-slate-100 placeholder-slate-400 focus:outline-none"
+              aria-label="Filter decisions by code or title"
+              placeholder="Filter by code or title…"
+              className="arcade-input w-full min-h-[36px] pl-9 pr-3 py-1.5 text-xs text-ink placeholder:text-muted"
             />
           </div>
 
           <select
+            id="decisions-category-filter"
+            aria-label="Filter decisions by domain"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-2 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-slate-200 focus:outline-none focus:border-amber-400 text-xs"
+            className="arcade-input min-h-[36px] px-2.5 py-1.5 text-xs font-bold text-ink"
           >
             <option value="all">All Domains</option>
             <option value="architecture">Architecture</option>
@@ -235,9 +259,11 @@ function DecisionsContent() {
           </select>
 
           <select
+            id="decisions-sort-select"
+            aria-label="Sort decisions"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'date' | 'risk' | 'priority')}
-            className="px-2 py-1 rounded-[2px] bg-[#161B26] border border-[#262F3E] text-slate-200 focus:outline-none focus:border-amber-400 text-xs"
+            className="arcade-input min-h-[36px] px-2.5 py-1.5 text-xs font-bold text-ink"
           >
             <option value="date">Sort by Date</option>
             <option value="risk">Sort by Risk</option>
@@ -247,34 +273,44 @@ function DecisionsContent() {
       </div>
 
       {/* Two-Pane Master Docket & Dossier Workbench */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start font-mono">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Master Docket List (5 Cols on lg) */}
-        <div className="lg:col-span-5 space-y-2">
-          <div className="px-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
-            <span>Docket Records ({filteredDecisions.length})</span>
-            <span>Risk / Blast</span>
+        <div className="lg:col-span-5 space-y-2.5 min-w-0">
+          <div className="px-1 text-xs font-bold text-ink-2 flex items-center justify-between">
+            <span>Docket records ({filteredDecisions.length})</span>
+            <span className="text-muted">Risk / blast score</span>
           </div>
 
-          <div className="space-y-1.5 max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
             {filteredDecisions.length > 0 ? (
               filteredDecisions.map((dec) => {
                 const isSelected = selectedDecision?.id === dec.id;
                 return (
-                  <div
+                  <button
                     key={dec.id}
+                    type="button"
+                    aria-current={isSelected ? 'true' : undefined}
                     onClick={() => {
                       setSelectedDecision(dec);
-                      setIsDrawerOpenMobile(true);
+                      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                        setIsDrawerOpenMobile(true);
+                      }
                     }}
-                    className={`p-3 rounded-[3px] border cursor-pointer transition-colors ${
+                    className={`arcade-motion-card w-full text-left p-3.5 rounded-card border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                       isSelected
-                        ? 'bg-[#181F2B] border-amber-500/80 shadow-md'
-                        : 'bg-[#131720] border-[#262F3E] hover:border-[#3E4C63] hover:bg-[#161B26]'
+                        ? 'bg-accent text-accent-ink border-ink shadow-[4px_4px_0_var(--color-accent-2)]'
+                        : 'bg-paper-2 border-rule text-ink hover:border-accent-2 hover:bg-paper-3'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <div className="flex items-center gap-1.5 overflow-hidden">
-                        <span className="font-bold text-amber-400 bg-amber-950/40 px-1.5 py-0.5 rounded-[2px] border border-amber-800/60 text-xs shrink-0">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`font-mono font-bold px-1.5 py-0.5 rounded-none border text-xs shrink-0 ${
+                            isSelected
+                              ? 'bg-paper text-accent-2 border-ink'
+                              : 'bg-paper text-accent border-accent'
+                          }`}
+                        >
                           {dec.code}
                         </span>
                         <Badge
@@ -286,47 +322,64 @@ function DecisionsContent() {
                               : 'ochre'
                           }
                           size="sm"
-                          dot
+                          dot={false}
+                          className={isSelected ? '!bg-paper border-ink' : ''}
                         >
                           {dec.status.replace('-', ' ')}
                         </Badge>
                       </div>
 
-                      <div className="flex items-center gap-1 text-[11px] shrink-0 font-bold">
+                      <div
+                        className={`flex items-center gap-1 text-xs shrink-0 font-bold num ${
+                          isSelected ? 'bg-paper px-1.5 py-0.5 border border-ink' : ''
+                        }`}
+                      >
                         <span
                           className={
                             dec.riskScore > 50
-                              ? 'text-rose-400'
+                              ? 'text-crt-r'
                               : dec.riskScore > 30
-                              ? 'text-amber-400'
-                              : 'text-emerald-400'
+                              ? 'text-accent'
+                              : 'text-accent-2'
                           }
                         >
                           {dec.riskScore}
                         </span>
-                        <span className="text-slate-400 font-normal">/100</span>
+                        <span className="text-muted font-normal">/100</span>
                       </div>
                     </div>
 
-                    <h3 className="text-xs font-semibold text-slate-100 font-sans leading-snug line-clamp-1 mb-1">
+                    <h2
+                      className={`text-sm font-black leading-snug line-clamp-1 mb-1 ${
+                        isSelected ? 'text-accent-ink' : 'text-ink'
+                      }`}
+                    >
                       {dec.title}
-                    </h3>
+                    </h2>
 
-                    <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed mb-2">
+                    <p
+                      className={`text-xs line-clamp-2 leading-relaxed mb-2.5 ${
+                        isSelected ? 'text-accent-ink/85' : 'text-ink-2'
+                      }`}
+                    >
                       {dec.description}
                     </p>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[#1E2532] text-[10px] text-slate-400">
-                      <span className="truncate max-w-[140px] text-slate-300 font-semibold uppercase">
-                        {dec.category}
-                      </span>
+                    <div
+                      className={`flex items-center justify-between pt-2 border-t text-xs num ${
+                        isSelected
+                          ? 'border-accent-ink/30 text-accent-ink font-bold'
+                          : 'border-rule text-muted'
+                      }`}
+                    >
+                      <span className="truncate max-w-[160px] font-bold">{dec.category}</span>
                       <span>{dec.createdAt}</span>
                     </div>
-                  </div>
+                  </button>
                 );
               })
             ) : (
-              <div className="p-8 text-center text-slate-400 bg-[#131720] border border-[#262F3E] rounded-[3px] text-xs">
+              <div className="arcade-well p-8 text-center text-ink-2 text-sm">
                 No decisions match your current filters.
               </div>
             )}
@@ -334,115 +387,125 @@ function DecisionsContent() {
         </div>
 
         {/* Right Embedded Forensic Dossier (7 Cols on lg) */}
-        <div className="hidden lg:block lg:col-span-7">
+        <div className="hidden lg:block lg:col-span-7 min-w-0">
           {selectedDecision ? (
-            <div className="rounded-[4px] border border-[#262F3E] bg-[#131720] shadow-xl overflow-hidden">
+            <section
+              key={selectedDecision.id}
+              aria-label="Selected decision forensic dossier"
+              className="arcade-well arcade-tab-panel overflow-hidden"
+            >
               {/* Dossier Header */}
-              <div className="p-4 border-b border-[#262F3E] bg-[#161B26] space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="font-bold text-amber-400 bg-amber-950/40 px-2 py-0.5 rounded-[2px] border border-amber-800/60">
+              <div className="arcade-crt-grille p-5 border-b-2 border-rule bg-paper-3 space-y-2.5">
+                <div className="relative z-10 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 text-xs min-w-0">
+                    <span className="font-mono font-bold text-accent bg-paper px-2 py-0.5 rounded-none border border-accent shrink-0">
                       {selectedDecision.code}
                     </span>
-                    <span className="text-[#3E4C63]">&bull;</span>
-                    <span className="text-slate-300 uppercase tracking-wider text-[11px] font-bold">
+                    <span className="text-ink-2 font-bold truncate">
                       {selectedDecision.projectName}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant={
-                        selectedDecision.status === 'approved'
-                          ? 'emerald'
-                          : selectedDecision.status === 'contested'
-                          ? 'crimson'
-                          : 'ochre'
-                      }
-                      dot
-                    >
-                      {selectedDecision.status.replace('-', ' ')}
-                    </Badge>
-                  </div>
+                  <Badge
+                    variant={
+                      selectedDecision.status === 'approved'
+                        ? 'emerald'
+                        : selectedDecision.status === 'contested'
+                        ? 'crimson'
+                        : 'ochre'
+                    }
+                    dot={false}
+                  >
+                    {selectedDecision.status.replace('-', ' ')}
+                  </Badge>
                 </div>
 
-                <h2 className="text-base font-bold text-slate-100 font-sans tracking-tight">
+                <h2 className="relative z-10 text-lg font-black text-ink tracking-[-0.02em] leading-snug">
                   {selectedDecision.title}
                 </h2>
 
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-[#262F3E]/60">
-                  <div className="flex items-center gap-2">
-                    <span>ARCHITECT: {selectedDecision.owner.name.toUpperCase()}</span>
-                    <span>&bull;</span>
-                    <span>DOMAIN: {selectedDecision.category.toUpperCase()}</span>
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2 pt-2 border-t border-rule">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span>
+                      <strong className="text-muted">Architect:</strong> {selectedDecision.owner.name}
+                    </span>
+                    <span className="border-l border-rule pl-3">
+                      <strong className="text-muted">Domain:</strong> {selectedDecision.category}
+                    </span>
                   </div>
-                  <span>CREATED: {selectedDecision.createdAt}</span>
+                  <span className="num">
+                    <strong className="text-muted">Created:</strong> {selectedDecision.createdAt}
+                  </span>
                 </div>
               </div>
 
-              {/* Dossier Body Preview (Rich Summary, Reasoning, Assumptions, Citations) */}
-              <div className="p-4 space-y-4 max-h-[calc(100vh-340px)] overflow-y-auto text-xs">
+              {/* Dossier Body Preview (Flattened Hairline Sections) */}
+              <div className="p-5 space-y-5 max-h-[calc(100vh-340px)] overflow-y-auto text-sm text-ink-2">
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">
-                    Problem Context &amp; Scope
-                  </span>
-                  <div className="p-3 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-200 leading-relaxed text-xs">
+                  <h3 className="text-xs font-bold text-muted mb-1.5">
+                    Problem context &amp; scope
+                  </h3>
+                  <p className="text-sm text-ink leading-relaxed bg-paper p-3.5 border-l-2 border-rule">
                     {selectedDecision.description}
-                  </div>
+                  </p>
                 </div>
 
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider block mb-1">
-                    Documented Rationale &amp; Technical Constraints
-                  </span>
-                  <div className="p-3 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-200 leading-relaxed text-xs whitespace-pre-line">
+                <div className="pt-4 border-t border-rule">
+                  <h3 className="text-xs font-bold text-accent mb-1.5">
+                    Documented rationale &amp; technical constraints
+                  </h3>
+                  <p className="text-sm text-ink leading-relaxed whitespace-pre-line bg-paper p-3.5 border-l-2 border-accent">
                     {selectedDecision.reasoning}
-                  </div>
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 rounded-[3px] bg-[#161B26] border border-[#262F3E] space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                      Active Axioms / Assumptions ({selectedDecision.assumptions.length})
-                    </span>
-                    <ul className="space-y-1 text-[11px] text-slate-300">
+                <div className="pt-4 border-t border-rule grid grid-cols-2 gap-5">
+                  <div className="space-y-1.5 min-w-0">
+                    <h3 className="text-xs font-bold text-muted">
+                      Active axioms ({selectedDecision.assumptions.length})
+                    </h3>
+                    <ul className="space-y-1.5 text-xs text-ink-2">
                       {selectedDecision.assumptions.slice(0, 3).map((asm, idx) => (
                         <li key={idx} className="truncate">
-                          &bull; {asm}
+                          <span className="text-accent font-mono font-bold mr-1.5">
+                            #{idx + 1}
+                          </span>
+                          {asm}
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  <div className="p-3 rounded-[3px] bg-[#161B26] border border-[#262F3E] space-y-1">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                      Evidence Corroboration
-                    </span>
-                    <p className="text-[11px] text-slate-300">
+                  <div className="space-y-1.5 pl-5 border-l border-rule min-w-0">
+                    <h3 className="text-xs font-bold text-muted">
+                      Evidence corroboration
+                    </h3>
+                    <p className="text-xs text-ink-2 num">
                       {selectedDecision.evidenceIds.length} empirical artifacts linked to this record.
                     </p>
-                    <span className="text-[10px] text-emerald-400 font-bold block pt-1">
-                      Status: Verified Chain of Custody
+                    <span className="text-xs text-accent-2 font-bold block pt-1">
+                      Chain of custody verified
                     </span>
                   </div>
                 </div>
 
                 {selectedDecision.expectedOutcome && (
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block mb-1">
-                      Target Production Outcome
-                    </span>
-                    <div className="p-2.5 rounded-[3px] bg-[#161B26] border border-[#262F3E] text-slate-200 text-xs">
+                  <div className="pt-4 border-t border-rule">
+                    <h3 className="text-xs font-bold text-muted mb-1.5">
+                      Target production outcome
+                    </h3>
+                    <p className="text-xs text-ink bg-paper p-3 border-l-2 border-accent-2">
                       {selectedDecision.expectedOutcome}
-                    </div>
+                    </p>
                   </div>
                 )}
               </div>
 
               {/* Dossier Footer Action Bar */}
-              <div className="p-3 border-t border-[#262F3E] bg-[#161B26] flex items-center justify-between">
+              <div className="p-3.5 border-t-2 border-rule bg-paper-3 flex flex-wrap items-center justify-between gap-2.5">
                 <Button
                   variant="outline"
                   size="sm"
+                  className="min-h-[36px]"
                   onClick={() => setIsDrawerOpenMobile(true)}
                   icon={<ChevronRight className="h-3.5 w-3.5" />}
                   iconPosition="right"
@@ -450,10 +513,11 @@ function DecisionsContent() {
                   Open Full 8-Tab Folio
                 </Button>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <Button
                     variant="danger"
                     size="sm"
+                    className="min-h-[36px]"
                     onClick={() => handleStatusChange(selectedDecision.id, 'contested')}
                   >
                     Flag Contradiction
@@ -461,15 +525,16 @@ function DecisionsContent() {
                   <Button
                     variant="emerald"
                     size="sm"
+                    className="min-h-[36px]"
                     onClick={() => handleStatusChange(selectedDecision.id, 'approved')}
                   >
                     Endorse Decision
                   </Button>
                 </div>
               </div>
-            </div>
+            </section>
           ) : (
-            <div className="h-64 flex items-center justify-center rounded-[4px] border border-[#262F3E] bg-[#131720] text-slate-400 text-xs">
+            <div className="arcade-well h-64 flex items-center justify-center text-muted text-sm">
               Select an architectural decision record to inspect its forensic dossier.
             </div>
           )}
@@ -477,13 +542,11 @@ function DecisionsContent() {
       </div>
 
       {/* Full 8-Tab Drawer for Deep Inspection (Mobile or Detailed Folio Mode) */}
-      {isDrawerOpenMobile && selectedDecision && (
-        <DecisionDetailDrawer
-          decision={selectedDecision}
-          onClose={() => setIsDrawerOpenMobile(false)}
-          onStatusChange={handleStatusChange}
-        />
-      )}
+      <DecisionDetailDrawer
+        decision={isDrawerOpenMobile ? selectedDecision : null}
+        onClose={() => setIsDrawerOpenMobile(false)}
+        onStatusChange={handleStatusChange}
+      />
 
       {/* Create Decision Modal */}
       <CreateDecisionModal
@@ -498,7 +561,13 @@ function DecisionsContent() {
 export default function DecisionsPage() {
   return (
     <AppLayout>
-      <Suspense fallback={<div className="p-8 text-center font-mono text-xs text-slate-400">Loading decision docket...</div>}>
+      <Suspense
+        fallback={
+          <div className="arcade-well p-8 text-center text-sm font-bold text-ink-2">
+            Loading decision docket…
+          </div>
+        }
+      >
         <DecisionsContent />
       </Suspense>
     </AppLayout>
